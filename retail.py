@@ -45,13 +45,44 @@ def read_rows(d):
     except Exception:raise HTTPException(400,'Invalid file or row. Use the template and check values.')
 
 fields=['name','cost','price','qty','minimum','barcode','expiry']
+def payments(contacts,entries):
+    from collections import defaultdict,deque
+    names={r['id']:r['name'] for r in contacts}
+    pending=defaultdict(deque)
+    out={}
+    for r in sorted(entries,key=lambda e:e['id']):
+        queue=pending[r['person']]
+        if r['kind']=='Credit sale':
+            out[r['ref']]=dict(customer=names.get(r['person'],'Customer'),paid=0,due=r['amount'],dates=[])
+            queue.append(out[r['ref']])
+        elif r['kind']=='Received':
+            left=-r['amount']
+            while left>0 and queue:
+                bill=queue[0]
+                n=min(left,bill['due'])
+                bill['paid']+=n
+                bill['due']-=n
+                bill['dates'].append([r['stamp'],n])
+                left-=n
+                if not bill['due']:queue.popleft()
+    return out
+
 def export(q,u,d):
     rows=[fields]
-    if d.get('type')=='sales':
-        rows=[['receipt','date','product','units','unit_price','revenue']]
+    kind=d.get('type')
+    if kind in ('khata','purchases'):
+        rows=[['date','account','entry','product','units','amount']]
+        for e in q('SELECT e.*,c.name FROM entries e JOIN contacts c ON c.id=e.person AND c.u=e.u WHERE e.u=? ORDER BY e.id DESC',(u,)):
+            if (kind=='khata')==(e['kind'] in ('Credit sale','Received')):
+                rows.append([str(dt.datetime.fromtimestamp(e['stamp'])),e['name'],e['kind'],e['product'],e['units'],e['amount']/100])
+    elif kind=='sales':
+        pay=payments(q('SELECT * FROM contacts WHERE u=?',(u,)),q('SELECT * FROM entries WHERE u=?',(u,)))
+        rows=[['receipt','date','product','units','unit_price','revenue','customer','status','bill_received_once','bill_due_once_fifo','bill_gross_profit_once']]
         for s in q('SELECT * FROM sales WHERE u=? ORDER BY id DESC',(u,)):
-            for name,n,p in json.loads(s['lines']):
-                rows.append([s['id'],str(dt.datetime.fromtimestamp(s['stamp'])),name,n,p/100,n*p/100])
+            b=pay.get(s['ref'],dict(customer='',paid=s['total'],due=0))
+            status='Paid' if not b['due'] else ('Partial' if b['paid'] else 'Udhaar')
+            for i,(name,n,p) in enumerate(json.loads(s['lines'])):
+                rows.append([s['id'],str(dt.datetime.fromtimestamp(s['stamp'])),name,n,p/100,n*p/100,b['customer'],status]+([None]*3 if i else [b['paid']/100,b['due']/100,s['profit']/100]))
     elif d.get('type')!='template':
         for i in q('SELECT * FROM items WHERE u=? ORDER BY id',(u,)):
             rows.append([i['name'],i['cost']/100,i['price']/100,i['qty'],i['minimum'],i['barcode'] or '',i['expiry'] or ''])
@@ -63,6 +94,17 @@ def export(q,u,d):
             w.active.append(row)
             for cell in w.active[w.active.max_row]:
                 if isinstance(cell.value,str):cell.data_type='s'
+        from openpyxl.styles import Font,PatternFill
+        sheet=w.active
+        sheet.freeze_panes='A2'
+        sheet.auto_filter.ref=sheet.dimensions
+        for cell in sheet[1]:
+            cell.font=Font(bold=True,color='FFFFFF')
+            cell.fill=PatternFill('solid',fgColor='08675B')
+        for col in sheet.columns:
+            sheet.column_dimensions[col[0].column_letter].width=min(55,max(14,max(len(str(c.value)) for c in col)+5))
+        if kind=='sales' and len(rows)>1:
+            sheet.append(['Total',None,None,sum(r[3] for r in rows[1:]),None,round(sum(r[5] for r in rows[1:]),2),None,None]+[round(sum(r[i] or 0 for r in rows[1:]),2) for i in (8,9,10)])
         w.save(f)
         return Response(f.getvalue(),media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     f=io.StringIO()

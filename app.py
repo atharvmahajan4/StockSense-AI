@@ -310,4 +310,7 @@ def api(action:str,d:dict,request:Request,response:Response):
             state.update(contacts=[dict(r) for r in q('SELECT * FROM contacts WHERE u=? ORDER BY name',(u,))],
                     entries=[dict(r) for r in q('SELECT * FROM entries WHERE u=? ORDER BY id DESC',(u,))],
                     sales=[dict(r) for r in q('SELECT * FROM sales WHERE u=? ORDER BY id DESC',(u,))])
+            pay=retail.payments(state['contacts'],state['entries'])
+            for bill in state['sales']:
+                bill['settlement']=pay.get(bill['ref'])
         return state

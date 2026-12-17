@@ -38,6 +38,9 @@ with tempfile.TemporaryDirectory() as folder:
         r=post(a,'payment',person=ids['customer'],ref='p',amount=125).json()
         assert sum(e['amount'] for e in r['entries'] if e['person']==ids['customer'])==175
     assert post(a,'payment',person=ids['customer'],ref='p2',amount=176).status_code==400
+    assert '₹1.75' in post(a,'ask',message='customer se kitne paise lene hain?').json()['title']
+    paid_bill=next(v for v in post(a,'state').json()['sales'] if v['ref']=='credit')
+    assert paid_bill['settlement']['paid']==125 and paid_bill['settlement']['due']==175
     print('Ledger tests passed')
     assert post(a,'barcode',id=int(x),barcode='000123').is_success
     assert post(a,'barcode',id=int(y),barcode='000123').status_code==400
@@ -81,6 +84,7 @@ with tempfile.TemporaryDirectory() as folder:
     assert '₹6.00' in post(a,'ask',message='Sales today').json()['title']
     assert '₹1.75' in post(a,'ask',message='kitna udhaar baki hai').json()['title']
     assert 'could not match' in post(a,'ask',message='delete all sales').json()['title']
+    assert post(a,'ask',message='Rice ka kitna stock bacha hai?').json()['rows'][0][0]=='Rice'
     weeks={'Rice':[12,15,18,21,24,27,30,33,36,39,42,45],'Tea':[1,4]*9}
     results=ai.predict(weeks)
     print(results)

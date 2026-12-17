@@ -113,6 +113,18 @@ function contextPanel(){
  try{
  let a=await fileAPI('outlook',{city})
  if(stamp!==request)return
+ if(city&&a.error&&!a.weather.length){
+   try{
+    const read=async url=>{const res=await fetch(url,{signal:AbortSignal.timeout(9500),credentials:'omit',referrerPolicy:'no-referrer'});if(!res.ok)throw Error();return res.json()}
+    let loc=city.trim().toLowerCase()==='chandigarh'?{name:'Chandigarh',latitude:30.7333,longitude:76.7794}:(await read('https://geocoding-api.open-meteo.com/v1/search?countryCode=IN&count=1&name='+encodeURIComponent(city))).results[0]
+    const d=(await read('https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:loc.latitude,longitude:loc.longitude,daily:'temperature_2m_max,precipitation_probability_max',timezone:'Asia/Kolkata',forecast_days:'7'}))).daily
+    if(d.time.length===7){
+     a.weather=d.time.map((t,i)=>[t,d.temperature_2m_max[i],d.precipitation_probability_max[i]])
+     a.place=loc.name;a.fetched=Date.now()/1000;a.error=''
+    }
+   }catch{}
+ }
+ if(stamp!==request)return
  box.innerHTML='<h3>Next 45 days · India</h3>'+(a.events.length?table('Date|Holiday',a.events.map(row=>row.map(esc))):'No listed holidays')+'<p>'+esc(a.error)+'</p>'+(a.weather.length?'<h3>'+esc(a.place)+'</h3><small>Retrieved '+new Date(a.fetched*1000).toLocaleString('en-IN')+'</small>'+table('Date|High °C|Rain chance',a.weather.map(([t,h,p])=>[esc(t),h==null?'—':Number(h),p==null?'—':Number(p)+'%'])):'')
  }catch(e){if(stamp===request)box.textContent=e.message}
  }
@@ -120,7 +132,7 @@ function contextPanel(){
  lookup('')
 }
 function describeLast(area){
- if(!S.gemini)return
+ if(!S.gemini||area.lastElementChild.innerText.includes('could not match'))return
  let node=area.lastElementChild,summary=node.innerText.slice(0,2200),b=document.createElement('button')
  b.textContent='Explain in Hinglish with Gemini'
  b.onclick=async()=>{
@@ -191,7 +203,7 @@ function addLine(name='',n=1,cost=''){
  invoiceLines.append(l)
 }
 function toolsPage(){
- view.innerHTML='<h1>Import & export</h1><section><h2>Download shop data</h2>'+['inventory','sales','template'].map(t=>'<div class=row style="padding:8px"><strong style="text-transform:capitalize;font-size:16px">'+t+'</strong><div><button onclick="saveFile(\''+t+'\',false)">CSV</button> <button onclick="saveFile(\''+t+'\',true)">Excel</button></div></div>').join('')+'</section><section><h2>Import inventory</h2><p>Use the template for new products only. Prices in ₹, expiry YYYY-MM-DD. Up to 1,000 rows.</p><input type=file accept=".csv,.xlsx" onchange="uploadFile(this,\'preview\')"></section><section><h2>Invoice scanner</h2><p>Add your supplier and inventory products first. Upload a clear English invoice photo under 8 MB. Review before saving. Upload each bill only once.</p><input type=file accept="image/jpeg,image/png" onchange="uploadFile(this,\'scan\')"></section><section id=previewBox>Choose a file to preview.</section>'
+ view.innerHTML='<h1>Import & export</h1><section><h2>Download shop data</h2>'+['inventory','sales','khata','purchases','template'].map(t=>'<div class=row style="padding:8px"><strong style="text-transform:capitalize;font-size:16px">'+t+'</strong><div><button onclick="saveFile(\''+t+'\',false)">CSV</button> <button onclick="saveFile(\''+t+'\',true)">Excel</button></div></div>').join('')+'</section><section><h2>Import inventory</h2><p>Use the template for new products only. Prices in ₹, expiry YYYY-MM-DD. Up to 1,000 rows.</p><input type=file accept=".csv,.xlsx" onchange="uploadFile(this,\'preview\')"></section><section><h2>Invoice scanner</h2><p>Add your supplier and inventory products first. Upload a clear English invoice photo under 8 MB. Review before saving. Upload each bill only once.</p><input type=file accept="image/jpeg,image/png" onchange="uploadFile(this,\'scan\')"></section><section id=previewBox>Choose a file to preview.</section>'
 }
 let transcript=[]
 function copilot(){
@@ -221,7 +233,7 @@ function copilot(){
 function auditRows(rows){
  let eligible=rows.filter(r=>r.audit)
  if(!eligible.length)return '<p>ML comparison unlocks with 12 complete weeks (9 for a pool of 10+ eligible products) and sales in the training period. No accuracy claims yet.</p>'
- return '<details open><summary>Model comparison · '+eligible.length+' products</summary><p>First six values are average absolute errors in units across three validation weeks. Lower is better. The final columns compare predictions with the separate last week.</p>'+table('Product|Last week|3-week mean|Ridge|Extra trees|Random forest|Gradient boost|Predicted|Actual|Absolute error',eligible.map(r=>{
+ return '<details><summary>Advanced · Model comparison · '+eligible.length+' products</summary><p>First six values are average absolute errors in units across three validation weeks. Lower is better. The final columns compare predictions with the separate last week.</p>'+table('Product|Last week|3-week mean|Ridge|Extra trees|Random forest|Gradient boost|Predicted|Actual|Absolute error',eligible.map(r=>{
  let a=r.audit;return [esc(r.name),...['Last week','3-week mean','Ridge','Extra trees','Random forest','Gradient boost'].map(k=>a.scores[k]??'—'),a.predicted,a.actual,Math.abs(a.actual-a.predicted)]
  }))+'</details>'
 }
@@ -234,7 +246,7 @@ async function inspectHistory(input){
  try{
  const data=await new Promise((ok,no)=>{let reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=no;reader.readAsDataURL(file)})
  const x=await fileAPI('benchmark',{data})
- out.innerHTML='<h2>File results · through '+esc(x.end)+'</h2><p>Estimates cover the next seven days after the final CSV date. Missing dates count as zero. Shop records have not changed.</p>'+table('Product|Weeks|Basis|Expected units',x.rows.map(r=>[esc(r.name),r.weeks,r.forecast===null?'Insufficient sales':r.method,r.forecast??'—']))+auditRows(x.rows)
+ out.innerHTML='<h2>File results · through '+esc(x.end)+'</h2><p>Estimates cover the next seven days after the final CSV date. Missing dates count as zero. Shop records have not changed.</p>'+table('Product|Agle 7 din ki bikri (estimate)',x.rows.map(r=>[esc(r.name),r.forecast===null?'More sales history needed':r.forecast+' units']))+'<details><summary>Forecast methods</summary>'+table('Product|Weeks|Method',x.rows.map(r=>[esc(r.name),r.weeks,esc(r.method)]))+'</details>'+auditRows(x.rows)
  }catch(e){out.textContent=e.message}
  input.value=''
 }
@@ -245,7 +257,7 @@ function planner(){
  e.preventDefault()
  let budget=Math.round(budgetForm.budget.value*100)
  try{let a=await fileAPI('plan',{budget,mode:budgetForm.mode.value,change:+budgetForm.change.value})
- planOutput.innerHTML='<div class=row><b>Spend '+money(budget-a.left)+'</b><b>Left '+money(a.left)+'</b></div><p>'+(budgetForm.mode.value==='margin'?'Integer optimisation assumes all purchased units sell at listed prices.':'Prioritises relative shortages, then cheaper units.')+' Uses recorded average costs. Review supplier prices before ordering.</p>'+table('Item|Basis|Forecast|Scenario|Needed|Buy|Cost',a.rows.map(r=>[esc(r.name),r.method,r.forecast??'—',r.scenario??'—',r.need,r.buy,money(r.cost*r.buy)])) +auditRows(a.rows)+'<button onclick="print()">Print / PDF</button>'
+ planOutput.innerHTML='<div class=row><b>Spend '+money(budget-a.left)+'</b><b>Left '+money(a.left)+'</b></div><p>'+(budgetForm.mode.value==='margin'?'Integer optimisation assumes all purchased units sell at listed prices.':'Prioritises relative shortages, then cheaper units.')+' Uses recorded average costs. Review supplier prices before ordering.</p>'+table('Item|Reason|7-day sales|Adjusted|Shortage|Buy units|Cost',a.rows.map(r=>[esc(r.name),r.method==='Alert level only'?(r.need?'Below minimum':'Above or at minimum · awaiting sales history'):r.method,r.forecast??'—',r.scenario??'—',r.need,r.buy,money(r.cost*r.buy)])) +auditRows(a.rows)+'<button onclick="print()">Print / PDF</button>'
  }catch(e){warn(e.message)}
  }
 }
@@ -327,14 +339,14 @@ view.innerHTML='<div class=row><h1>Shop overview</h1><button class=primary oncli
 }
 if(['Purchases','Khata'].includes(page))ledger(page)
 if(page=='Inventory'){
-view.innerHTML='<h1>Inventory</h1><section><h2>Add product</h2><form id=addform><div class=grid>'+['Product name','Unit cost ₹','Selling price ₹','Opening units','Alert at units'].map((v,i)=>'<label>'+v+'<input required name="'+['name','cost','price','qty','minimum'][i]+'" '+(i?'type=number min=0 step='+(i<3?'0.01':'1'):'maxlength=80')+'></label>').join('')+'<label>Barcode (optional)<input name=barcode maxlength=64></label></div>'+scanBox('add')+'<button class=primary>Add product</button></form></section><section><div class=filters><input id=lookup placeholder="Name or barcode" oninput="list()"><select aria-label="Availability" id=statusFilter onchange="list()"><option value=all>All stock</option><option value=ok>In stock above alert</option><option value=low>Low stock</option><option value=out>Out of stock</option></select><select aria-label="Sort" id=order onchange="list()"><option value=name>Name A–Z</option><option value=qty>Fewest units</option><option value=value>Highest stock value</option></select></div>'+scanBox('search')+'<div id=products></div></section>'
-addform.onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));for(let k of ['cost','price'])d[k]=Math.round(d[k]*100);api('add',{...d,qty:+d.qty,minimum:+d.minimum},page)};list('')
+view.innerHTML='<h1>Inventory</h1><section><h2>Add product</h2><form id=addform><div class=grid>'+['Product name','Unit cost ₹','Selling price ₹','Opening units','Alert at units'].map((v,i)=>'<label>'+v+'<input required name="'+['name','cost','price','qty','minimum'][i]+'" '+(i?'type=number min=0 step='+(i<3?'0.01':'1'):'maxlength=80')+'></label>').join('')+'<label>Expiry (optional)<input type=date name=expiry></label><label>Barcode (optional)<input name=barcode maxlength=64></label></div>'+scanBox('add')+'<button class=primary>Add product</button></form></section><section><div class=filters><input id=lookup autocomplete=off placeholder="Name or barcode" oninput="filterInventory()"><select aria-label="Availability" id=statusFilter onchange="filterInventory()"><option value=all>All stock</option><option value=ok>In stock above alert</option><option value=low>Low stock</option><option value=out>Out of stock</option></select><select aria-label="Sort" id=order onchange="filterInventory()"><option value=name>Name A–Z</option><option value=qty>Fewest units</option><option value=value>Highest stock value</option></select></div>'+scanBox('search')+'<div id=products></div></section>'
+addform.onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));for(let k of ['cost','price'])d[k]=Math.round(d[k]*100);api('add',{...d,qty:+d.qty,minimum:+d.minimum},page)};filterInventory()
 }
 if(page=='Billing'){
 view.innerHTML='<h1>New sale</h1><section><form id=typed><label>Barcode<input id=scanInput required placeholder="Enter code and press Enter"></label></form>'+scanBox('sale')+'<form id=bill><select required name=product><option value="">Choose a product</option>'+P.filter(p=>p.qty).map(p=>'<option value='+p.id+'>'+esc(p.name)+' · '+money(p.price)+' · '+p.qty+' left</option>').join('')+'</select><label>Units<input required name=units type=number min=1 value=1></label><button>Add to bill</button></form><br><label>Payment<select id=credit><option value="">Paid in full</option><optgroup label="Udhaar · customer">'+options('customer')+'</optgroup></select></label><small>Add customers in Khata to record credit sales.</small></section><section id=basket></section>'
 typed.onsubmit=e=>{e.preventDefault();acceptCode('sale',scanInput.value)};bill.onsubmit=e=>{e.preventDefault();let k=bill.product.value,n=(cart[k]||0)+Number(bill.units.value);if(n>item(k).qty)return warn('Not enough stock');cart[k]=n;draw()};draw()
 }
-if(page=='Receipts')view.innerHTML='<h1>Receipts</h1>'+(A.map(a=>'<section><div class=row><h2>'+esc(S.shop)+' · #'+a.id+' · '+saleType(a)+'</h2>'+new Date(a.stamp*1000).toLocaleString('en-IN')+'</div>'+table('Item|Units|Amount',JSON.parse(a.lines).map(([n,v,p])=>[esc(n),v,money(p*v)]))+'<b>Total '+money(a.total)+'</b><br><button onclick="printReceipt(this)">Print receipt</button></section>').join('')||'No sales yet.')
+if(page=='Receipts')view.innerHTML='<h1>Receipts</h1>'+(A.map(a=>'<section><div class=row><h2>'+esc(S.shop)+' · #'+a.id+' · '+saleType(a)+'</h2>'+new Date(a.stamp*1000).toLocaleString('en-IN')+'</div>'+table('Item|Units|Amount',JSON.parse(a.lines).map(([n,v,p])=>[esc(n),v,money(p*v)]))+'<b>Total '+money(a.total)+'</b>'+receiptDetail(a)+'<br><button onclick="printReceipt(this)">Print receipt</button></section>').join('')||'No sales yet.')
 if(S.role==='Accountant'){
  if(page==='Overview')view.querySelectorAll('button.primary,section button:not(#plot button)').forEach(x=>x.hidden=true)
  if(page==='Reports')view.querySelectorAll('td button,input[type=date]').forEach(x=>x.disabled=true)
@@ -363,7 +375,7 @@ function chart(){
  hoverDay(n-1)
  ends.innerHTML='<small>'+days[0].date+'</small><small>Today</small>'
 }
-function list(){
+function filterInventory(){
  let rows=S.items.filter(p=>(p.name+' '+(p.barcode||'')).toLowerCase().includes(lookup.value.toLowerCase().trim())&&
  (statusFilter.value==='all'||statusFilter.value===(p.qty===0?'out':p.qty<=p.minimum?'low':'ok')))
  if(order.value==='qty')rows.sort((a,b)=>a.qty-b.qty)
@@ -380,7 +392,7 @@ function scanBox(mode){
 function acceptCode(mode,code){
  code=code.trim()
  if(mode==='add'){addform.elements.barcode.value=code;return}
- if(mode==='search'){lookup.value=code;statusFilter.value='all';list();return}
+ if(mode==='search'){lookup.value=code;statusFilter.value='all';filterInventory();return}
  let product=S.items.find(p=>p.barcode&&p.barcode===code)
  if(!product)return warn('Barcode not linked. Open Inventory to link it.')
  if(!product.qty)return warn('Out of stock')
@@ -427,7 +439,7 @@ function checkout(){
 function ledger(page){
  const buy=page==='Purchases',kind=buy?'supplier':'customer',who=people(kind),rows=S.entries.filter(e=>(e.kind==='Purchase')===buy)
  const input=(label,name,extra='required')=>'<label>'+label+'<input name="'+name+'" '+extra+'></label>'
- const amount='type=number min=0.01 step=0.01 required'
+ const amount='type=text inputmode=decimal placeholder="Enter rupees" pattern="[0-9]+([.][0-9]{1,2})?" required'
  view.innerHTML='<h1>'+(buy?'Supplier purchases':'Digital Khata')+'</h1><article class=hero><small>'+(buy?'Total purchases recorded':'Outstanding customer credit')+'</small><b>'+money(rows.reduce((n,e)=>n+e.amount,0))+'</b></article>'+
  '<section><h2>Add '+kind+'</h2><form id=personForm><div class=grid>'+input('Name','name','required maxlength=60')+input('Phone (optional)','phone','type=tel maxlength=20')+'</div><button>Add '+kind+'</button></form></section>'+
  '<section><h2>'+(buy?'Receive stock':'Collect payment')+'</h2><p>'+(buy?'Add a supplier and an inventory product first. Unit cost updates using the weighted average.':'Choose a customer during billing for an udhaar sale. Record full or partial repayment here.')+'</p>'+
@@ -441,7 +453,13 @@ function ledger(page){
  if(f)f.onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(f));for(let k in d)d[k]=Math.round(+d[k]*(['amount','cost'].includes(k)?100:1));api(buy?'purchase':'payment',{...d,ref:key},page)}
 }
 
+function receiptDetail(a){
+ const b=a.settlement
+ if(!b)return ''
+ return '<p><strong>'+(b.due?(b.paid?'Partially paid':'Unpaid'):'Paid in full')+'</strong> · Received '+money(b.paid)+' · Due '+money(b.due)+'</p>'+b.dates.map(([ts,n])=>'<p>'+new Date(ts*1000).toLocaleString('en-IN')+' · '+money(n)+'</p>').join('')+'<small>Khata payments apply to the oldest unpaid bill first.</small>'
+}
 function saleType(a){
+ if(a.settlement)return esc(a.settlement.customer)+' · Credit sale'
  let e=S.entries.find(e=>e.kind==='Credit sale'&&e.ref===a.ref)
  return e?'Udhaar · '+esc(S.contacts.find(c=>c.id===e.person).name):'Paid'
 }

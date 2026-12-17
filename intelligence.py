@@ -156,11 +156,51 @@ def ask(q,u,d):
     def answer(title,source,cols=(),rows=()):
         return dict(title=title,source=source,cols=cols,rows=rows)
     def rupees(x):return f'₹{x/100:,.2f}'
+    if re.search(r'last month|pichle mahine|yesterday|tomorrow|\bkal\b|delete|remove|update|cancel',text):
+        return answer('I could not match that question.','Try a read-only question for today or the last 7 days.')
+    def named(rows):
+        hits=[]
+        for r in rows:
+            name=r['name'].lower()
+            if re.search(r'(?<!\w)'+re.escape(name)+r'(?!\w)',text):hits.append(r)
+        if hits:return hits
+        words=set(re.findall(r'\w+',text))
+        return [r for r in rows if r['name'].lower().split()[0] in words]
+    if re.search(r'paise|udhaa?r|khata|due|owe|balance|bak[ie]|उधार',text):
+        people=named(list(q("SELECT id,name FROM contacts WHERE u=? AND kind='customer'",(u,))))
+        if len(people)>1:return answer('Kaunsa customer?', 'Poora naam likhein.',['Customer'],[[r['name']] for r in people])
+        if people:
+            person=people[0]
+            entries=list(q("SELECT kind,amount FROM entries WHERE u=? AND person=?",(u,person['id'])))
+            total=sum(r['amount'] for r in entries if r['kind']=='Credit sale')
+            paid=-sum(r['amount'] for r in entries if r['kind']=='Received')
+            return answer(person['name']+' · '+rupees(total-paid)+' baaki','Khata · Udhaar '+rupees(total)+' · Received '+rupees(paid))
+        if re.search(r'\bse\b|owe|ka udhaar',text):return answer('Customer nahi mila','Khata mein saved naam check karein.')
+    if re.search(r'stock|bacha|remaining|inventory|स्टॉक',text) and not re.search(r'restock|low stock',text):
+        matches=named(list(q('SELECT * FROM items WHERE u=?',(u,))))
+        if matches:
+            def state(r):
+                if r['expiry'] and r['expiry']<date.today().isoformat():return 'Expired · sale blocked'
+                return 'Low stock' if r['qty']<=r['minimum'] else 'Above alert level'
+            return answer('Inventory · '+', '.join(str(r['name'])+' '+str(r['qty'])+' units' for r in matches[:5]),'Recorded quantity includes expired stock',['Product','Units','Expiry','Status'],[[r['name'],r['qty'],r['expiry'] or 'Unknown',state(r)] for r in matches])
+        if re.search(r'\b(ka|ki|of)\b',text):return answer('Product nahi mila','Inventory mein naam check karein.')
+    advice=bool(re.search(r'profit|munafa|margin',text) and re.search(r'kaise|badha|badh|improve|increase|grow',text))
+    if advice:intent='profit'
+    if re.search(r'sabse (zyada|jyada|zada)|best sell|top product',text):intent='best'
+    if (advice or intent=='best') and days==1 and not re.search(r'today|aaj|आज|\b1\b',text):days=7
     if intent in ('sales','profit','best'):
         start=date.today()-timedelta(days=days-1)
         import time
         bills=list(q('SELECT * FROM sales WHERE u=? AND stamp>=?',(u,int(time.mktime(start.timetuple())))))
         src=f'{start} to {date.today()} · {len(bills)} receipts · credit sales included'
+        if advice:
+            margin_rows=[]
+            for r in q('SELECT * FROM items WHERE u=?',(u,)):
+                if not r['price'] or (r['expiry'] and r['expiry']<date.today().isoformat()):continue
+                margin_rows.append([r['name'],rupees(r['price']-r['cost']),round(100*(r['price']-r['cost'])/r['price'],1)])
+            margin_rows.sort(key=lambda x:x[2])
+            tip=('Pehle '+margin_rows[0][0]+' ka supplier rate compare karein. Discount dene se pehle margin check karein.' if margin_rows else 'Fresh stock ka cost aur selling price check karein.')
+            return answer(tip,src+' · Gross profit '+rupees(sum(b['profit'] for b in bills))+' · Current prices, before expenses',['Product','Margin per unit','Margin %'],margin_rows[:5])
         if intent=='best':
             counts=defaultdict(int)
             for b in bills:
