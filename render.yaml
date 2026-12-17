@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: stocksense-retail
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: STOCKSENSE_CLOUD
+        value: "1"
+      - key: STOCKSENSE_POSTGRES
+        fromDatabase:
+          name: stocksense-retail-db
+          property: connectionString
+databases:
+  - name: stocksense-retail-db
+    region: singapore
+    plan: free
+    ipAllowList: []

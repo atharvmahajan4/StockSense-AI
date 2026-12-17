@@ -1,0 +1,450 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>StockSense AI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#102f33;font:15px/1.5 system-ui}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{background:#092f32;color:white;padding:20px 6%}strong{font-size:21px;letter-spacing:-.7px}i{color:#62dfb3;font-style:normal}button,input,select{font:inherit;border:1px solid #d8e4df;border-radius:10px;padding:11px 15px;background:white;color:inherit;min-width:0}button{cursor:pointer;font-weight:600}button:hover{border-color:#06966d}button.primary,.active{color:white;background:#087b60;border-color:transparent}header button{background:transparent;color:white;border-color:#426060}main{width:min(1100px,92%);margin:35px auto}section,article{padding:24px;background:white;border-radius:18px;border:1px solid #dfe9e5;margin:16px 0;overflow:auto}article{margin:0}h1,h2,p{margin:0 0 12px}h1{letter-spacing:-1px}h2{font-size:19px}small,p{color:#557372}small{font-size:13px}nav{justify-content:start;margin-bottom:28px;gap:6px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}b{display:block;font-size:24px;overflow-wrap:anywhere}table{width:100%;text-align:left;border-collapse:collapse;white-space:nowrap}td,th{padding:14px 12px;border-bottom:1px solid #edf1ef}th{font-size:13px;color:#587171}mark{background:#fff1d4;color:#904920;border-radius:20px;padding:4px 10px}form,label{display:grid;gap:8px}form{gap:15px}.auth{max-width:430px;margin:7vh auto;padding:32px}.hero{background:#103e40;color:white}.hero small{color:#94dfcd}#err{position:fixed;bottom:12px;left:5%;background:#822d24;color:white;padding:14px;border-radius:12px}#err:empty{display:none}.bars{height:145px;display:flex;align-items:end;gap:2%;margin-top:24px}.bars div{flex:1;text-align:center;min-width:0}.bars span{display:block;background:#26af87;border-radius:6px;margin:auto;width:60%}button:disabled{opacity:.5} @media(max-width:600px){section,article{padding:14px}.grid{grid-template-columns:1fr 1fr}b{font-size:19px}button{padding:10px}.bars small{font-size:10px}nav{font-size:13px}}@media print{nav,button,header,.noprint{display:none}}
+nav{flex-wrap:nowrap;overflow:auto;padding-bottom:6px}nav button{white-space:nowrap}form,label{min-width:0}select{max-width:100%}@media(max-width:650px){form .grid{grid-template-columns:1fr}nav{display:grid;grid-template-columns:repeat(3,1fr)}nav button{padding:10px 4px}}:root{--surface:#fff;--line:#dce6e4;--muted:#536d6a;--ink:#123835;--bg:#f1f6f5;--brand:#08765e}
+:root[data-mode=dark]{color-scheme:dark;--surface:#142d31;--ink:#e8f6f3;--bg:#0a191c;--line:#30484b;--muted:#abc7c4;--brand:#087b61}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
+header{padding:17px max(4%,calc((100% - 1120px)/2));background:#082e32}
+#user{overflow-wrap:anywhere}header button{padding:7px 12px}
+main{width:min(1120px,93%);margin:23px auto}
+article,section,nav,button,input,select,dialog,.file{background:var(--surface);border-color:var(--line);color:inherit}
+article,section,nav{box-shadow:0 4px 12px #092a3306}
+nav{padding:6px;border-radius:14px;border:1px solid var(--line);margin-bottom:30px}
+nav button{border:0;flex:1;font-size:14px}nav button:hover:not(.active){background:var(--bg)}
+td,th{border-color:var(--line)}p,small,th{color:var(--muted)}
+.active,button.primary{background:var(--brand);color:white}
+.hero{background:linear-gradient(125deg,#073f41,#087c65);color:white}
+.hero small{color:#cef3e6}article b{margin-top:8px;font-variant-numeric:tabular-nums}h1{font-size:28px;letter-spacing:-1px}h2{letter-spacing:-.4px}
+.auth{border-top:4px solid #0d9b76}.auth p{letter-spacing:2px;font-size:11px;font-weight:bold}
+details{font-size:14px;color:var(--muted)}summary{cursor:pointer;font-weight:600}
+#plot{display:flex;gap:1%;height:150px;align-items:stretch;border-bottom:1px solid var(--line)}
+#plot button{flex:1;display:flex;align-items:end;justify-content:center;border:0;padding:0;background:transparent}
+#plot span{width:80%;max-width:56px;border-radius:6px 6px 0 0}#plot button:hover,#plot button:focus{background:var(--bg)}
+#detail{color:var(--muted)}#ends{margin-top:6px}
+.scan,.filters{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}.filters>*{flex:1;min-width:130px}.file{border:1px dashed var(--line);padding:11px;border-radius:10px;cursor:pointer}.file input{max-width:190px;padding:4px;font-size:12px}
+dialog{width:min(480px,92%);border-radius:18px;border:1px solid var(--line)}video{width:100%;max-height:56vh}dialog::backdrop{background:#021516aa}
+@media(max-width:650px){header{gap:6px}nav button{font-size:12px}h1{font-size:23px}#user{font-size:13px}article b{font-size:17px}.filters>*{width:100%}.row select{padding:7px}#detail{font-size:13px}}
+input[type=file]{max-width:100%}nav{flex-wrap:wrap}@media print{select,input[type=date]{border:0}section{overflow:visible}body{background:white;color:black}} @media(min-width:651px) and (max-width:1050px){nav{display:grid;grid-template-columns:repeat(5,1fr)}}#messages small,#messages td{white-space:normal;overflow-wrap:anywhere}#messages article{background:var(--bg)}#prompts button{font-size:13px}body{min-height:100vh;background-image:radial-gradient(ellipse at 85% 0%,#16aa8810,transparent 48%)}header strong{letter-spacing:-1px}header i:first-child{display:inline-grid;place-items:center;background:#56ecc1;color:#073833;width:32px;height:32px;border-radius:10px;margin-right:6px}button{transition:background .15s,box-shadow .15s}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #10ad8b;outline-offset:2px}.trail{margin:0 0 12px}.trail small:first-child{letter-spacing:2px;font-size:11px;font-weight:750}#network{font-size:12px}.auth{margin:9vh auto;padding:34px;box-shadow:0 18px 70px #08323512}.auth form button{margin-top:10px}a{color:var(--muted)}.grid article{border-radius:14px}.grid article b{letter-spacing:-.7px}#plot button span{transition:background .25s;box-shadow:inset 0 -10px 18px #06392612}tr:last-child td{border:none}h3{font-size:16px}#signals input{max-width:100%}
+@media(min-width:1051px){main:has(nav){display:grid;grid-template-columns:172px minmax(0,1fr);gap:0 26px;max-width:1320px;width:93%}nav{position:sticky;top:16px;display:flex;flex-direction:column;align-items:stretch;align-self:start;padding:10px;gap:4px}nav button{text-align:left;padding:11px 14px}nav button.active{box-shadow:0 3px 8px #0c8f6530}.trail{grid-column:1/-1}#view{min-width:0}#view>h1{margin-top:1px}.grid article{padding:20px}.grid article b{font-size:22px}}
+@media(max-width:650px){#view{min-width:0}#user{width:100%;display:flex;justify-content:space-between;align-items:center}nav{gap:3px}#view section{border-radius:13px}.auth{padding:23px}nav button{padding:11px 1px}.filters button{font-size:12px}#cityForm input{width:100%}}
+#weekBars{display:flex;align-items:flex-end;height:160px;gap:1%;margin-bottom:12px}#weekBars button{flex:1;padding:0;border:0;border-radius:5px 5px 0 0}#weekBars button:hover{opacity:.65}#skuChoice{width:100%}#view{min-width:0}@media print{main:has(nav){display:block!important}nav,.trail,header,button:not(#weekBars button){display:none!important}#view:has(.paper)>:not(.paper){display:none!important}*{print-color-adjust:exact}td{white-space:normal}section{box-shadow:none}}
+</style>
+<header><strong><i>▰</i> StockSense <i>AI</i></strong><button id=toggle onclick="theme(document.documentElement.dataset.mode==='dark'?'light':'dark')"></button><div id=user></div></header><main id=root></main><div role=alert id=err></div>
+<dialog id=scanner oncancel="stopScan()"><div class=row><h2>Centre the barcode</h2><button onclick="stopScan()">Close</button></div><video muted playsinline id=camera></video></dialog><script src="/reader.js"></script><script>
+let S={},cart={},ref=crypto.randomUUID(),timer
+const money=n=>(n/100).toLocaleString('en-IN',{style:'currency',currency:'INR'}),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),item=k=>S.items.find(p=>p.id==k)
+function warn(m){err.style.background=m.includes('complete')||m.startsWith('Saved')?'#08654e':'#822d24';err.textContent=m;clearTimeout(timer);timer=setTimeout(()=>err.textContent='',5000)}
+let activePage='',syncing=false,problem=''
+function queueKey(){return 'stocksense:bill:'+S.identity+':'}
+function pending(){
+ if(!S.identity)return []
+ return Object.keys(localStorage).filter(k=>k.startsWith(queueKey())).map(k=>JSON.parse(localStorage[k])).sort((a,b)=>a.time-b.time)
+}
+function updateNet(){
+ const node=document.getElementById('network')
+ if(node)node.textContent=(navigator.onLine?'Online':'Offline')+' · '+pending().length+' pending'
+}
+function reserve(){
+ let refs=new Set(S.sales.map(a=>a.ref))
+ for(let sale of pending())if(!refs.has(sale.ref))for(let [id,qty] of Object.entries(sale.cart)){
+ let p=item(id);if(p)p.qty=Math.max(0,p.qty-qty)
+ }
+}
+function savePending(d){
+ try{
+ if(!localStorage.getItem(queueKey()+d.ref)){
+ localStorage.setItem(queueKey()+d.ref,JSON.stringify({...d,time:Date.now()}))
+ for(let [id,n] of Object.entries(d.cart))item(id).qty-=n
+ }
+ cart={};ref=crypto.randomUUID();show('Billing');warn('Saved on this device. Open Sync to review.')
+ }catch{warn('Storage unavailable. Sale not saved. Keep the bill open.')}
+}
+function syncPage(){
+ view.innerHTML='<h1>Billing sync</h1><section><h2>Pending on this device</h2><p>Keep this tab open for offline billing. These sales are provisional until confirmed by the server. Reports use the sync date. Keep your browser data until the queue is empty.</p><button class=primary id=retry>Sync now</button> <button id=allOut>Sign out everywhere</button><p id=syncIssue></p><div id=queued></div></section>'
+ retry.onclick=()=>syncBills(true)
+ allOut.onclick=()=>api('logoutAll')
+ syncIssue.textContent=problem
+ queued.innerHTML=pending().map(r=>'<article><h2>'+new Date(r.time).toLocaleString('en-IN')+'</h2><small>'+esc(r.ref)+'</small>'+table('Product|Units|Total',Object.entries(r.cart).map(([id,n])=>[esc(item(id)?.name||id),n,money(r.prices[id]*n)]))+'<button class=dropBill>Remove local copy</button></article>').join('')||'No pending bills.'
+ let bills=pending()
+ queued.querySelectorAll('.dropBill').forEach((b,i)=>b.onclick=()=>reviewPending(bills[i].ref))
+ view.insertAdjacentHTML('beforeend','<section><h2>Change password</h2><form id=passForm><label>Current password<input required type=password name=currentPassword></label><label>New password<input required type=password minlength=10 name=newPassword></label><button>Update and sign out other devices</button></form></section>')
+ passForm.onsubmit=e=>{e.preventDefault();api('password',Object.fromEntries(new FormData(e.target)),'Sync')}
+}
+async function syncBills(manual=false){
+ if(syncing||!S.identity||!navigator.onLine)return
+ let bills=pending()
+ if(!bills.length&&!manual)return
+ syncing=true;problem=''
+ try{
+ for(let bill of bills){
+ let result=await fileAPI('sale',bill)
+ if(result.identity!==S.identity)throw Error('Sign back into your original account.')
+ localStorage.removeItem(queueKey()+bill.ref)
+ }
+ warn('Sync complete')
+ }catch(e){problem=e.message;warn('Check Billing sync · '+problem)}
+ finally{
+ syncing=false;updateNet()
+ if(activePage==='Sync'||activePage==='Billing'&&!Object.keys(cart).length)await api('state',{},activePage)
+ else if(activePage==='Overview'||activePage==='Receipts')await api('state',{},activePage)
+ }
+}
+window.addEventListener('online',()=>{updateNet();syncBills()})
+window.addEventListener('offline',updateNet)
+async function reviewPending(id){
+ if(syncing||!navigator.onLine)return warn('Connect first and retry sync')
+ let r=pending().find(x=>x.ref===id)
+ if(!r||!confirm('After checking server receipts, remove this pending copy from this device? This does not undo a confirmed sale.'))return
+ localStorage.removeItem(queueKey()+id);problem='';await api('state',{},'Sync')
+}
+function teamPage(){
+ view.innerHTML='<h1>Team</h1><section><h2>Create a staff login</h2><p>Cashiers record paid bills and see their receipts. Managers run the shop without staff controls. Accountants review records, export reports and collect payments.</p><form id=staffForm><div class=grid><label>Staff email<input name=email type=email required autocomplete=off></label><label>Password<input name=password type=password minlength=10 required autocomplete=new-password></label><label>Access<select name=job><option>Cashier</option><option>Manager</option><option>Accountant</option></select></label></div><button class=primary>Create login</button></form></section><section><h2>Employees</h2>'+table('Login|Role|Bills|Access',S.staff.map(x=>[esc(x.login),x.job,x.bills,'<button onclick="toggleStaff('+x.member+')">'+(x.active?'Disable':'Enable')+'</button>']))+'</section>'
+ staffForm.onsubmit=e=>{e.preventDefault();api('staff',Object.fromEntries(new FormData(e.target)),'Team')}
+}
+function toggleStaff(member){api('access',{member},'Team')}
+function contextPanel(){
+ let panel=document.getElementById('signals')
+ panel.innerHTML='<h2>Weather & holidays</h2><p>Check local conditions before ordering. This information does not change the statistical forecast.</p><form id=cityForm><div class=row><input aria-label="Indian city" placeholder="Indian city" required maxlength=70 name=city><button>Get forecast</button></div></form><div id=localInfo>Loading calendar…</div><small>Weather and geocoding by <a href="https://open-meteo.com/" target=_blank rel=noopener>Open-Meteo</a> · India holiday calendar via python-holidays. Regional dates can differ.</small>'
+ const box=panel.querySelector('#localInfo')
+ let request=0
+ async function lookup(city){
+ let stamp=++request
+ box.textContent='Checking…'
+ try{
+ let a=await fileAPI('outlook',{city})
+ if(stamp!==request)return
+ box.innerHTML='<h3>Next 45 days · India</h3>'+(a.events.length?table('Date|Holiday',a.events.map(row=>row.map(esc))):'No listed holidays')+'<p>'+esc(a.error)+'</p>'+(a.weather.length?'<h3>'+esc(a.place)+'</h3><small>Retrieved '+new Date(a.fetched*1000).toLocaleString('en-IN')+'</small>'+table('Date|High °C|Rain chance',a.weather.map(([t,h,p])=>[esc(t),h==null?'—':Number(h),p==null?'—':Number(p)+'%'])):'')
+ }catch(e){if(stamp===request)box.textContent=e.message}
+ }
+ cityForm.onsubmit=e=>{e.preventDefault();lookup(e.target.city.value)}
+ lookup('')
+}
+function describeLast(area){
+ if(!S.gemini)return
+ let node=area.lastElementChild,summary=node.innerText.slice(0,2200),b=document.createElement('button')
+ b.textContent='Explain in Hinglish with Gemini'
+ b.onclick=async()=>{
+ if(!confirm('Send this report to Google Gemini for an explanation?\n\n'+summary))return
+ b.disabled=true
+ try{let a=await fileAPI('explain',{summary,consent:true});let txt=document.createElement('p');txt.textContent='AI explanation · '+a.text;node.append(txt)}
+ catch(e){warn(e.message);b.disabled=false}
+ }
+ node.append(b)
+}
+
+async function api(a='state',d={},page='Overview'){
+try{
+let r=await fetch('/api/'+a,{method:'POST',headers:{'Content-Type':'application/json','X-Stock':'1'},body:JSON.stringify({identity:S.identity,...d})}),x=await r.json()
+if(!r.ok)return warn(x.detail)
+if(a=='logout'||a=='logoutAll')return location.reload()
+S=x
+if(S.identity)reserve()
+if(!S.shop){ref=crypto.randomUUID();problem='';transcript=[];user.innerHTML='';cart={};return auth()}
+user.innerHTML=esc(S.shop)+' · '+S.role+' &nbsp; <button onclick="api(\'logout\')">Sign out</button>'
+if(a==='password')warn('Saved new password');if(a=='sale'){cart={};ref=crypto.randomUUID()}
+show(page)
+if(['login','signup','google','state'].includes(a)&&!problem&&!syncing&&pending().length)syncBills()
+}catch(e){if(a==='sale'&&e instanceof TypeError&&d.ref===ref&&d.identity===S.identity)return savePending(d);warn('Could not finish. Check the local server and refresh.');console.error(e)}}
+function auth(reg=false){
+root.innerHTML='<section class=auth><p>RETAIL WORKSPACE</p><h1>'+(reg?'Set up your shop':'Welcome back')+'</h1><form id=loginform>'+(reg?'<label>Shop name<input required name=shop maxlength=60></label>':'')+'<label>Email<input type=email required name=email></label><label>Password<input type=password required minlength=8 name=password placeholder="8+ characters"></label><button class=primary>'+(reg?'Create account':'Sign in')+'</button></form><br><button onclick="auth('+!reg+')">'+(reg?'Already registered? Sign in':'Create a shop account')+'</button><br><br><div id=g></div></section>'
+loginform.onsubmit=e=>{e.preventDefault();api(reg?'signup':'login',Object.fromEntries(new FormData(e.target)))}
+if(!S.client)g.innerHTML='<details><summary>Set up Google sign-in</summary><p>Save your Web Client ID in google-client.txt and restart the app. Use '+esc(location.origin)+' as the authorized JavaScript origin. See README for details.</p></details>'
+if(S.client){g.textContent='Loading Google sign-in…';let script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.onerror=()=>g.textContent="Google unavailable. Check your internet connection.";script.onload=()=>{g.textContent="";google.accounts.id.initialize({client_id:S.client,callback:r=>api('google',{credential:r.credential})});google.accounts.id.renderButton(g,{theme:'outline',size:'large'})};document.head.append(script)}
+}
+const table=(h,rows)=>'<table><tr>'+h.split('|').map(v=>'<th>'+v+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table>'
+async function fileAPI(action,d){
+ let r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Stock':'1'},body:JSON.stringify({identity:S.identity,...d})})
+ if(!r.ok)throw Error((await r.json()).detail)
+ if(action==='export'&&!(r.headers.get('content-type')||'').includes('json')){
+  let a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=d.type+(d.xlsx?'.xlsx':'.csv');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return
+ }
+ let result=await r.json()
+ if('client' in result)throw Error('Sign in again')
+ return result
+}
+function saveFile(type,xlsx){fileAPI('export',{type,xlsx}).catch(e=>warn(e.message))}
+let pendingRows=[],invoiceRef
+async function uploadFile(input,action){
+ let file=input.files[0];if(!file)return
+ let panel=document.getElementById('previewBox')
+ panel.textContent='Reading file locally…'
+ try{
+ let data=await new Promise((ok,no)=>{let r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(file)})
+ let x=await fileAPI(action,{data,xlsx:/\.xlsx$/i.test(file.name)})
+ if(!panel.isConnected)return
+ if(action==='preview'){
+ pendingRows=x.rows
+ panel.innerHTML='<h2>Review '+x.rows.length+' new products</h2>'+table('Name|Cost|Price|Units|Alert|Code|Expiry',x.rows.map(r=>[esc(r.name),money(r.cost),money(r.price),r.qty,r.minimum,esc(r.barcode),r.expiry||'—']))+'<button class=primary onclick="api(\'bulk\',{rows:pendingRows},\'Inventory\')">Confirm import</button>'
+ }else{
+ invoiceRef=crypto.randomUUID()
+ panel.innerHTML='<h2>Review purchase</h2><pre style="white-space:pre-wrap">'+esc(x.text||'No readable text')+'</pre><p>Check every line against your invoice. Remove incorrect matches and add missed products. Use final per-unit cost including any adjustments.</p><form id=invoiceForm><label>Supplier<select required id=vendor><option value="">Select supplier</option>'+options('supplier')+'</select></label><div id=invoiceLines></div><button type=button onclick="addLine()">+ Add line</button><label><span><input type=checkbox required> I checked the products, quantities and costs.</span></label><button class=primary>Confirm purchase</button></form>'
+ for(let r of x.items)addLine(...r)
+ if(!x.items.length)addLine()
+ invoiceForm.onsubmit=e=>{e.preventDefault();let rows=Array.from(invoiceLines.children,l=>({product:+l.querySelector('select').value,units:+l.querySelector('input').value,cost:Math.round(+l.querySelectorAll('input')[1].value*100)}));if(!rows.length)return warn('Add a line');api('invoice',{rows,person:+vendor.value,ref:invoiceRef},'Purchases')}
+ }
+ }catch(e){panel.textContent=e.message}
+ input.value=''
+}
+function addLine(name='',n=1,cost=''){
+ let l=document.createElement('section')
+ l.innerHTML='<p>'+esc(name||'Manual entry')+'</p><div class=grid><label>Product<select required><option value="">Choose product</option>'+S.items.map(p=>'<option value='+p.id+(p.name.toLowerCase()===name.toLowerCase()?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label><label>Units<input required type=number min=1 value="'+Number(n)+'"></label><label>Unit cost ₹<input required min=.01 type=number step=.01 value="'+(cost?Number(cost):'')+'"></label><button type=button onclick="this.closest(\'section\').remove()">Remove</button></div>'
+ invoiceLines.append(l)
+}
+function toolsPage(){
+ view.innerHTML='<h1>Import & export</h1><section><h2>Download shop data</h2>'+['inventory','sales','template'].map(t=>'<div class=row style="padding:8px"><strong style="text-transform:capitalize;font-size:16px">'+t+'</strong><div><button onclick="saveFile(\''+t+'\',false)">CSV</button> <button onclick="saveFile(\''+t+'\',true)">Excel</button></div></div>').join('')+'</section><section><h2>Import inventory</h2><p>Use the template for new products only. Prices in ₹, expiry YYYY-MM-DD. Up to 1,000 rows.</p><input type=file accept=".csv,.xlsx" onchange="uploadFile(this,\'preview\')"></section><section><h2>Invoice scanner</h2><p>Add your supplier and inventory products first. Upload a clear English invoice photo under 8 MB. Review before saving. Upload each bill only once.</p><input type=file accept="image/jpeg,image/png" onchange="uploadFile(this,\'scan\')"></section><section id=previewBox>Choose a file to preview.</section>'
+}
+let transcript=[]
+function copilot(){
+ view.innerHTML='<h1>StockSense Copilot</h1><section class=hero><h2>Ask about your shop</h2><small>Read-only · Answers use your saved records. English, Hindi and Hinglish questions supported. Replies in English.</small></section><div id=prompts class=filters></div><section><div id=messages aria-live=polite></div><form id=question><label>Question<input name=message required maxlength=300 placeholder="Aaj kitna profit hua?"></label><button class=primary>Ask Copilot</button></form><br><button id=clearChat>Clear chat</button></section><small>Last 8 answers kept in this tab until reload. Check the date range shown with each answer.</small>'
+ let area=document.getElementById('messages'),form=document.getElementById('question')
+ function render(){
+ area.innerHTML=transcript.map(([query,a])=>'<article style="margin-bottom:14px"><small>'+esc(query)+'</small><h2>'+esc(a.title)+'</h2><p>'+esc(a.source)+'</p>'+(a.rows.length?table(a.cols.map(esc).join('|'),a.rows.map(r=>r.map(esc))):'')+'</article>').join('')
+ }
+ render()
+ clearChat.onclick=()=>{transcript=[];render()}
+ for(let label of ['Sales today','Profit last 7 days','Top products 30 days','Low stock','Kitna udhaar baki hai?','₹5000 mein kya kharidu?','Expiry','Next week forecast']){
+ let btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>{form.message.value=label;form.requestSubmit()};prompts.append(btn)
+ }
+ form.onsubmit=async e=>{
+ e.preventDefault()
+ let btn=form.querySelector('button'),q=form.message.value.trim()
+ if(btn.disabled||!q)return
+ btn.disabled=true;btn.textContent='Checking records…'
+ try{
+ let a=await fileAPI('ask',{message:q})
+ if(!form.isConnected)return
+ transcript.push([q,a]);transcript=transcript.slice(-8);render();describeLast(area);form.reset();area.lastElementChild.scrollIntoView({block:'nearest'})
+ }catch(e){warn(e.message)}
+ finally{btn.disabled=false;btn.textContent='Ask Copilot'}
+ }
+}
+function auditRows(rows){
+ let eligible=rows.filter(r=>r.audit)
+ if(!eligible.length)return '<p>ML comparison unlocks with 12 complete weeks (9 for a pool of 10+ eligible products) and sales in the training period. No accuracy claims yet.</p>'
+ return '<details open><summary>Model comparison · '+eligible.length+' products</summary><p>First six values are average absolute errors in units across three validation weeks. Lower is better. The final columns compare predictions with the separate last week.</p>'+table('Product|Last week|3-week mean|Ridge|Extra trees|Random forest|Gradient boost|Predicted|Actual|Absolute error',eligible.map(r=>{
+ let a=r.audit;return [esc(r.name),...['Last week','3-week mean','Ridge','Extra trees','Random forest','Gradient boost'].map(k=>a.scores[k]??'—'),a.predicted,a.actual,Math.abs(a.actual-a.predicted)]
+ }))+'</details>'
+}
+
+async function inspectHistory(input){
+ const file=input.files[0],out=document.getElementById('historyResult')
+ if(!file)return
+ if(file.size>4000000){warn('CSV must be under 4 MB');return}
+ out.textContent='Evaluating weekly demand…'
+ try{
+ const data=await new Promise((ok,no)=>{let reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=no;reader.readAsDataURL(file)})
+ const x=await fileAPI('benchmark',{data})
+ out.innerHTML='<h2>File results · through '+esc(x.end)+'</h2><p>Estimates cover the next seven days after the final CSV date. Missing dates count as zero. Shop records have not changed.</p>'+table('Product|Weeks|Basis|Expected units',x.rows.map(r=>[esc(r.name),r.weeks,r.forecast===null?'Insufficient sales':r.method,r.forecast??'—']))+auditRows(x.rows)
+ }catch(e){out.textContent=e.message}
+ input.value=''
+}
+
+function planner(){
+ view.innerHTML='<h1>Purchase planner</h1><section><h2>Plan the next 7 days</h2><p>Forecasts start after 4 complete weeks with recorded sales. Four ML models compete with two baselines after 12 weeks, or 9 with 10+ eligible products. Earlier forecasts use simple rules. Unrecorded days count as zero sales.</p><form id=budgetForm><label>Available budget ₹<input required type=number step=.01 min=.01 name=budget></label><div class=grid><label>Goal<select name=mode><option value=shortage>Cover shortages</option><option value=margin>Maximise potential gross margin</option></select></label><label>Demand change % (scenario)<input name=change type=number min=-100 max=200 required value=0></label></div><small>Use a manual change to explore a festival or weather scenario. Only forecasted units are adjusted.</small><button class=primary>Calculate purchase list</button></form></section><section id=planOutput>Enter your budget to begin.</section><section><h2>Test a historical CSV</h2><p>Forecast separately from live billing. Use the header <code>date,product,units</code> with YYYY-MM-DD dates and daily units. Include zero sales on boundary dates. The last date must represent a finished day.</p><input type=file accept=".csv" onchange="inspectHistory(this)"><div id=historyResult></div></section>'
+ budgetForm.onsubmit=async e=>{
+ e.preventDefault()
+ let budget=Math.round(budgetForm.budget.value*100)
+ try{let a=await fileAPI('plan',{budget,mode:budgetForm.mode.value,change:+budgetForm.change.value})
+ planOutput.innerHTML='<div class=row><b>Spend '+money(budget-a.left)+'</b><b>Left '+money(a.left)+'</b></div><p>'+(budgetForm.mode.value==='margin'?'Integer optimisation assumes all purchased units sell at listed prices.':'Prioritises relative shortages, then cheaper units.')+' Uses recorded average costs. Review supplier prices before ordering.</p>'+table('Item|Basis|Forecast|Scenario|Needed|Buy|Cost',a.rows.map(r=>[esc(r.name),r.method,r.forecast??'—',r.scenario??'—',r.need,r.buy,money(r.cost*r.buy)])) +auditRows(a.rows)+'<button onclick="print()">Print / PDF</button>'
+ }catch(e){warn(e.message)}
+ }
+}
+
+function reports(){
+ let history=new Map(),now=Date.now()/1000
+ for(let a of S.sales)for(let [name,n,price] of JSON.parse(a.lines)){
+ let h=history.get(name)||{last:0,n:0,value:0}
+ h.last=Math.max(h.last,a.stamp)
+ if(now-a.stamp<30*86400){h.n+=n;h.value+=n*price}
+ history.set(name,h)
+ }
+ const rows=S.items.map(p=>{
+ let h=history.get(p.name),days=Math.floor((now-Math.max(h?.last||0,p.created))/86400)
+ let left=p.expiry?Math.ceil((new Date(p.expiry+'T00:00:00')-new Date().setHours(0,0,0,0))/86400000):null
+ return {p,h,days,left}
+ })
+ let stale=rows.filter(r=>r.days>=30&&r.p.qty)
+ view.innerHTML='<div class=row><h1>Stock health</h1><button onclick="window.print()">Print / PDF</button></div><section><h2>Expiry tracker</h2><p>One date per product. Create separate product names for different batches. Past-date items cannot be sold.</p>'+table('Product|Units|Expiry|Status|',rows.sort((a,b)=>(a.left??Infinity)-(b.left??Infinity)).map(({p,left})=>[esc(p.name),p.qty,'<input aria-label="Expiry date" id="exp'+p.id+'" type=date value="'+(p.expiry||'')+'">',left===null?'Unknown':left<0?'<mark>Expired</mark>':left<=30?'<mark>'+left+' days left</mark>':'Later','<button onclick="setDateFor('+p.id+')">Save</button>']))+'</section><section><h2>Potential dead stock · '+money(stale.reduce((s,r)=>s+r.p.qty*r.p.cost,0))+'</h2><p>Available units with no recorded sale for at least 30 tracked days.</p>'+table('Product|Days inactive|Stock value',stale.map(({p,days})=>[esc(p.name),days,money(p.qty*p.cost)]))+'</section><section><h2>Product sales · Rolling 30 days</h2>'+table('Product|Units sold|Revenue',rows.sort((a,b)=>(b.h?.value||0)-(a.h?.value||0)).map(({p,h})=>[esc(p.name),h?.n||0,money(h?.value||0)]))+'</section>'
+}
+function setDateFor(id){api('expiry',{id,expiry:document.getElementById('exp'+id).value},'Reports')}
+
+function printReceipt(btn){
+ const panel=btn.closest('section')
+ panel.classList.add('paper')
+ try{window.print()}finally{panel.classList.remove('paper')}
+}
+function indiaReport(){
+ const studies=[{"upgrade": {"n": 81, "actual": 1835.0, "wape": [21.526, 21.635], "mae": [4.877, 4.901], "wins": 21, "ties": 34}, "selected": {"Random forest": 8, "Ridge": 19, "Gradient boost": 7, "Last week": 16, "3-week mean": 19, "Extra trees": 12}, "store": "Jain", "sha256": "020c032fb103e95b8eb1eeaae0248c2f540c95ccf1c447bc8e89ed321535a267", "items": 27, "stock_mismatches": 0, "sold": 8408.0, "rolling": {"n": 216, "actual": 5370.0, "wape": [23.594, 25.102], "mae": [5.866, 6.241], "wins": 63, "ties": 104}, "windows": [{"n": 27, "actual": 768.0, "wape": [20.964, 22.656], "mae": [5.963, 6.444], "wins": 7, "ties": 15}, {"n": 27, "actual": 781.0, "wape": [23.56, 27.785], "mae": [6.815, 8.037], "wins": 12, "ties": 12}, {"n": 27, "actual": 699.0, "wape": [23.319, 31.76], "mae": [6.037, 8.222], "wins": 14, "ties": 7}, {"n": 27, "actual": 654.0, "wape": [29.052, 31.346], "mae": [7.037, 7.593], "wins": 9, "ties": 10}, {"n": 27, "actual": 633.0, "wape": [27.172, 26.698], "mae": [6.37, 6.259], "wins": 9, "ties": 13}, {"n": 27, "actual": 598.0, "wape": [14.548, 15.217], "mae": [3.222, 3.37], "wins": 9, "ties": 12}, {"n": 27, "actual": 619.0, "wape": [23.586, 19.548], "mae": [5.407, 4.481], "wins": 1, "ties": 16}, {"n": 27, "actual": 618.0, "wape": [26.537, 24.11], "mae": [6.074, 5.519], "wins": 2, "ties": 19}], "shadow": {"n": 27, "actual": 618.0, "wape": [22.816, 24.11], "mae": [5.222, 5.519], "wins": 5, "ties": 17}, "methods": {"Last week": 13, "Ridge": 4, "3-week mean": 6, "Extra trees": 4}}, {"upgrade": {"n": 93, "actual": 16518, "wape": [26.244, 22.606], "mae": [46.613, 40.151], "wins": 27, "ties": 26}, "selected": {"3-week mean": 27, "Last week": 38, "Ridge": 8, "Extra trees": 7, "Gradient boost": 11, "Random forest": 2}, "store": "Mukesh", "sha256": "87799d3e94be04ebf55e7ec8fadaa8121aefab9af2f691ed29462ff987875319", "items": 31, "stock_mismatches": 1, "sold": 64837, "rolling": {"n": 248, "actual": 43948, "wape": [22.511, 24.834], "mae": [39.891, 44.008], "wins": 75, "ties": 112}, "windows": [{"n": 31, "actual": 5919, "wape": [36.78, 40.936], "mae": [70.226, 78.161], "wins": 11, "ties": 12}, {"n": 31, "actual": 5496, "wape": [23.69, 26.437], "mae": [42.0, 46.871], "wins": 10, "ties": 13}, {"n": 31, "actual": 5812, "wape": [17.739, 15.485], "mae": [33.258, 29.032], "wins": 9, "ties": 13}, {"n": 31, "actual": 5042, "wape": [15.688, 19.08], "mae": [25.516, 31.032], "wins": 9, "ties": 16}, {"n": 31, "actual": 5161, "wape": [16.625, 16.14], "mae": [27.677, 26.871], "wins": 6, "ties": 16}, {"n": 31, "actual": 6191, "wape": [26.361, 30.205], "mae": [52.645, 60.323], "wins": 10, "ties": 18}, {"n": 31, "actual": 5293, "wape": [20.725, 31.74], "mae": [35.387, 54.194], "wins": 14, "ties": 9}, {"n": 31, "actual": 5034, "wape": [19.964, 15.753], "mae": [32.419, 25.581], "wins": 6, "ties": 15}], "shadow": {"n": 31, "actual": 5034, "wape": [19.17, 15.753], "mae": [31.129, 25.581], "wins": 6, "ties": 10}, "methods": {"Ridge": 8, "Last week": 8, "3-week mean": 11, "Extra trees": 4}}]
+ const pair=r=>r.wape.map(n=>n.toFixed(2)+'%')
+ const label=i=>i?'Mukesh · monthly':'Jain · weekly'
+ const grid=(head,rows)=>'<div style="overflow:auto">'+table(head+'|StockSense|Repeat last',rows)+'</div>'
+ return '<h1>Indian kirana evaluation</h1><section><h2>v0.9 vs v0.8 · periods 10–12</h2><p>Forecast error (WAPE) · Lower is better. Random Forest and Gradient Boosting join Ridge, Extra Trees and two simple methods. Each product uses the method with the lowest error over three prior validation periods.</p><div style="overflow:auto">'+table('Store|Forecasts|v0.9|v0.8',studies.map((s,i)=>[label(i),s.upgrade.n,...s.upgrade.wape.map(n=>n.toFixed(3)+'%')]))+'</div><p>Weekly error fell slightly. Monthly error rose. Three periods per store are too few to establish a consistent improvement.</p><details><summary>How often each method was selected</summary>'+studies.map((s,i)=>'<p>'+label(i)+'</p>'+table('Method|Forecasts',Object.entries(s.selected).map(([k,n])=>[i?k.replace('week','month'):k,n]))).join('')+'</details></section><section><h2>v0.8 archive · eight rolling forecasts per product</h2><p>Historical sales error (WAPE) · Lower is better. Each forecast uses 4–11 prior periods. High-volume items carry more weight.</p>'+
+ grid('Store|Products|Forecasts',studies.map((s,i)=>[label(i),s.items,s.rolling.n,...pair(s.rolling)]))+
+ '<p>Short-history forecasts use the last value or a three-period average. Monthly results cannot establish weekly performance.</p>'+
+ studies.map((s,i)=>'<details><summary style="cursor:pointer">'+label(i)+' · period breakdown</summary>'+grid('Period',s.windows.map((r,j)=>[i?'May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[j]+' 2024':'Week '+(5+j),...pair(r)]))+'</details>').join('')+
+ '<h2>Final period · exploratory model comparison</h2>'+grid('Store',studies.map((s,i)=>[label(i),...pair(s.shadow)]))+
+ '<p>Ridge and Extra Trees also competed with simple methods here. Repeating November worked better for December. Both datasets stop at 12 periods. The original v0.8 engine needed week 13 to score its first live ML forecast.</p><small>Public case studies · <a href="https://github.com/t6harsh/Sales-forecasting-Project">Jain</a> has 27 consistent products of 30 reported. <a href="https://github.com/23f2004695/Sales-and-Inventory-Performance-Analysis-of-Mukesh-Kirana-Store">Mukesh</a> has one stock discrepancy. Sales retained as recorded.</small></section>'
+}
+async function proof(){
+ view.innerHTML='<h1>Forecast evaluation</h1><p>Loading historical results…</p>'
+ const target=view
+ try{
+ const data=await (await fetch('/benchmark.json')).json(),m=data.metrics
+ const pct=v=>(100*v).toFixed(2)+'%'
+ target.innerHTML='<div class=row><h1>Forecast evaluation</h1><button onclick="print()">Print report</button></div><p>v0.8 archive · UCI Online Retail · United Kingdom · 2–8 December 2011</p><div class=grid><article class=hero><small>Selected model · WAPE</small><b>'+pct(m.predicted.wape)+'</b></article><article><small>Prior week · WAPE</small><b>'+pct(m.baseline.wape)+'</b></article><article><small>Mean absolute error</small><b>'+m.predicted.mae+' units</b></article><article><small>Products tested</small><b>'+data.items.length+'</b></article></div><section><h2>Where the forecast missed</h2><p>Compare the final week with a forecast built only from earlier weeks. Select a product to inspect its sales history.</p><label>Product<select id=skuChoice>'+data.items.map((p,i)=>'<option value='+i+'>'+esc(p.name)+'</option>').join('')+'</select></label><div id=weekBars></div><div id=weekCaption></div></section><section><h2>Results by product</h2>'+table('Product|Model|Prior week|Prediction|Actual|Absolute error',data.items.map(p=>[esc(p.name),p.method,p.audit.baseline,p.audit.predicted,p.audit.actual,Math.abs(p.audit.actual-p.audit.predicted)]))+'</section><section><h2>How to read these results</h2><p>WAPE divides total absolute error by total actual units. Lower is better. The prior-week forecast repeats the previous week’s sales.</p><p>We aggregated positive UK sales into 26 weeks, excluding cancellations. We chose 50 high-volume products active in at least 18 of the first 22 weeks. Three validation weeks selected a method per product. The final week was held back for this test. One week at a UK online retailer cannot establish accuracy for Indian kirana stores.</p><small>Adapted from D. Chen (2015), <a href="https://doi.org/10.24432/C5BW33" target="_blank" rel="noopener">Online Retail, UCI</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Only aggregated history is shown. Your shop records are separate.</small></section>'
+ target.insertAdjacentHTML('afterbegin',indiaReport());const sel=target.querySelector('select'),bars=target.querySelector('#weekBars'),caption=target.querySelector('#weekCaption')
+ sel.onchange=()=>{
+ const r=data.items[+sel.value],max=Math.max(...r.weekly,1)
+ bars.innerHTML=r.weekly.map((n,i)=>'<button style="height:'+Math.max(3,140*n/max)+'px;background:'+(i===25?'#ed9652':'#11a680')+'" aria-label="Week '+(i+1)+', '+n+' units" title="Week '+(i+1)+': '+n+'"></button>').join('')
+ const label=i=>caption.textContent='Week '+(i+1)+' · '+r.weekly[i]+' units sold. Final week forecast '+r.audit.predicted+' · Actual '+r.audit.actual+' · '+r.method
+ bars.querySelectorAll('button').forEach((b,i)=>{b.onmouseenter=b.onfocus=b.onclick=()=>label(i)})
+ label(25)
+ }
+ sel.onchange()
+ }catch{target.innerHTML='<p>Could not load the benchmark. Check the connection and reopen Evaluation.</p>'}
+}
+
+function show(page){
+let pages=['Overview','Inventory','Billing','Purchases','Khata','Receipts','Reports','Files','Planner','Copilot','Evaluation','Sync']
+if(S.role==='Owner')pages.push('Team')
+if(S.role==='Cashier')pages=['Billing','Receipts','Sync']
+if(S.role==='Accountant')pages=['Overview','Khata','Receipts','Reports','Files','Sync']
+if(!pages.includes(page))page=pages[0]
+activePage=page
+let P=S.items,A=S.sales,L=P.filter(p=>p.qty<=p.minimum)
+root.innerHTML='<div class="row trail"><small>RETAIL WORKSPACE</small><small id=network></small></div><nav>'+pages.map(n=>'<button class="'+(page==n?'active':'')+'" onclick="show(\''+n+'\')">'+n+'</button>').join('')+'</nav><div id=view></div>'
+updateNet()
+if(page==='Evaluation')proof()
+if(page==='Team')teamPage()
+if(page==='Sync')syncPage()
+if(page=='Reports')reports()
+if(page=='Files')toolsPage()
+if(page=='Planner'){planner();view.insertAdjacentHTML('beforeend','<section id=signals></section>');contextPanel()}
+if(page=='Copilot')copilot()
+if(page=='Overview'){
+let dates=Array.from({length:7},(_,i)=>{let d=new Date();d.setDate(d.getDate()+i-6);return d}),daily=dates.map(d=>A.filter(a=>new Date(a.stamp*1000).toDateString()==d.toDateString())),sum=(a,k)=>a.reduce((t,v)=>t+v[k],0),vals=daily.map(a=>sum(a,'total'))
+view.innerHTML='<div class=row><h1>Shop overview</h1><button class=primary onclick="show(\'Billing\')">+ New sale</button></div><div class=grid>'+[['Sales today',money(vals[6])],['Gross profit today',money(sum(daily[6],'profit'))],['Stock at cost',money(P.reduce((s,p)=>s+p.cost*p.qty,0))],['Low stock',L.length+' / '+P.length]].map(([k,v],i)=>'<article class="'+(i?'':'hero')+'"><small>'+k+'</small><b>'+v+'</b></article>').join('')+'</div><section><div class=row><h2>Trading activity</h2><div class=row><select aria-label="Metric" id=metric onchange="chart()"><option value=total>Sales</option><option value=profit>Gross profit</option></select><select aria-label="Period" id=period onchange="chart()"><option value=7>7 days</option><option value=30>30 days</option></select></div></div><div class=row><b id=chartTotal></b><span id=detail></span></div><div id=plot></div><div id=ends class=row></div><small>Includes credit sales. Orange indicates a loss. Select a bar for details.</small></section><section><div class=row><h2>Stock to review</h2><button onclick="show(\'Inventory\')">Manage inventory →</button></div>'+(L.length?table('Product|Units left|Alert at',L.map(p=>[esc(p.name),p.qty,p.minimum])):P.length?'All items above alert levels.':'Add your first product in Inventory.')+'</section>';chart()
+}
+if(['Purchases','Khata'].includes(page))ledger(page)
+if(page=='Inventory'){
+view.innerHTML='<h1>Inventory</h1><section><h2>Add product</h2><form id=addform><div class=grid>'+['Product name','Unit cost ₹','Selling price ₹','Opening units','Alert at units'].map((v,i)=>'<label>'+v+'<input required name="'+['name','cost','price','qty','minimum'][i]+'" '+(i?'type=number min=0 step='+(i<3?'0.01':'1'):'maxlength=80')+'></label>').join('')+'<label>Barcode (optional)<input name=barcode maxlength=64></label></div>'+scanBox('add')+'<button class=primary>Add product</button></form></section><section><div class=filters><input id=lookup placeholder="Name or barcode" oninput="list()"><select aria-label="Availability" id=statusFilter onchange="list()"><option value=all>All stock</option><option value=ok>In stock above alert</option><option value=low>Low stock</option><option value=out>Out of stock</option></select><select aria-label="Sort" id=order onchange="list()"><option value=name>Name A–Z</option><option value=qty>Fewest units</option><option value=value>Highest stock value</option></select></div>'+scanBox('search')+'<div id=products></div></section>'
+addform.onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));for(let k of ['cost','price'])d[k]=Math.round(d[k]*100);api('add',{...d,qty:+d.qty,minimum:+d.minimum},page)};list('')
+}
+if(page=='Billing'){
+view.innerHTML='<h1>New sale</h1><section><form id=typed><label>Barcode<input id=scanInput required placeholder="Enter code and press Enter"></label></form>'+scanBox('sale')+'<form id=bill><select required name=product><option value="">Choose a product</option>'+P.filter(p=>p.qty).map(p=>'<option value='+p.id+'>'+esc(p.name)+' · '+money(p.price)+' · '+p.qty+' left</option>').join('')+'</select><label>Units<input required name=units type=number min=1 value=1></label><button>Add to bill</button></form><br><label>Payment<select id=credit><option value="">Paid in full</option><optgroup label="Udhaar · customer">'+options('customer')+'</optgroup></select></label><small>Add customers in Khata to record credit sales.</small></section><section id=basket></section>'
+typed.onsubmit=e=>{e.preventDefault();acceptCode('sale',scanInput.value)};bill.onsubmit=e=>{e.preventDefault();let k=bill.product.value,n=(cart[k]||0)+Number(bill.units.value);if(n>item(k).qty)return warn('Not enough stock');cart[k]=n;draw()};draw()
+}
+if(page=='Receipts')view.innerHTML='<h1>Receipts</h1>'+(A.map(a=>'<section><div class=row><h2>'+esc(S.shop)+' · #'+a.id+' · '+saleType(a)+'</h2>'+new Date(a.stamp*1000).toLocaleString('en-IN')+'</div>'+table('Item|Units|Amount',JSON.parse(a.lines).map(([n,v,p])=>[esc(n),v,money(p*v)]))+'<b>Total '+money(a.total)+'</b><br><button onclick="printReceipt(this)">Print receipt</button></section>').join('')||'No sales yet.')
+if(S.role==='Accountant'){
+ if(page==='Overview')view.querySelectorAll('button.primary,section button:not(#plot button)').forEach(x=>x.hidden=true)
+ if(page==='Reports')view.querySelectorAll('td button,input[type=date]').forEach(x=>x.disabled=true)
+ if(page==='Khata')document.getElementById('personForm').closest('section').remove()
+ if(page==='Files')view.querySelectorAll('section:not(:first-of-type)').forEach(x=>x.remove())
+}
+
+}
+function theme(mode){
+ document.documentElement.dataset.mode=mode
+ localStorage.setItem('stock-theme',mode)
+ toggle.textContent=mode==='dark'?'☀ Light':'☾ Dark'
+}
+theme(localStorage.getItem('stock-theme')||'light')
+function chart(){
+ let n=+period.value,k=metric.value,days=[]
+ for(let i=n-1;i>=0;i--){
+  let d=new Date();d.setDate(d.getDate()-i)
+  let a=S.sales.filter(s=>new Date(s.stamp*1000).toDateString()===d.toDateString())
+  days.push({date:d.toLocaleDateString('en-IN',{day:'numeric',month:'short'}),v:a.reduce((t,r)=>t+r[k],0),count:a.length})
+ }
+ let m=Math.max(1,...days.map(d=>Math.abs(d.v)))
+ chartTotal.textContent=money(days.reduce((t,d)=>t+d.v,0))
+ plot.innerHTML=days.map((d,i)=>'<button aria-label="'+d.date+' '+money(d.v)+'" onfocus="hoverDay('+i+')" onmouseenter="hoverDay('+i+')"><span style="height:'+Math.max(2,Math.abs(d.v)/m*128)+'px;background:'+(d.v<0?'#df7656':d.v?'#11aa84':'#a6bdb9')+'"></span></button>').join('')
+ window.hoverDay=i=>{let d=days[i];detail.textContent=d.date+'  ·  '+money(d.v)+'  ·  '+d.count+' receipts'}
+ hoverDay(n-1)
+ ends.innerHTML='<small>'+days[0].date+'</small><small>Today</small>'
+}
+function list(){
+ let rows=S.items.filter(p=>(p.name+' '+(p.barcode||'')).toLowerCase().includes(lookup.value.toLowerCase().trim())&&
+ (statusFilter.value==='all'||statusFilter.value===(p.qty===0?'out':p.qty<=p.minimum?'low':'ok')))
+ if(order.value==='qty')rows.sort((a,b)=>a.qty-b.qty)
+ if(order.value==='value')rows.sort((a,b)=>b.qty*b.cost-a.qty*a.cost)
+ products.innerHTML='<p>'+rows.length+' of '+S.items.length+' products</p>'+table('Product|Barcode|Cost|Price|Units|Action',rows.map(p=>[esc(p.name),'<button onclick="editCode('+p.id+')">'+esc(p.barcode||'Link code')+'</button>',money(p.cost),money(p.price),p.qty<=p.minimum?'<mark>'+p.qty+' low</mark>':p.qty,'<button onclick="restock('+p.id+')">Restock</button>']))
+}
+function editCode(id){
+ let barcode=prompt('Product barcode (blank to unlink)',item(id).barcode||'')
+ if(barcode!==null)api('barcode',{id,barcode},'Inventory')
+}
+function scanBox(mode){
+ return '<div class=scan><button type=button onclick="startScan(&quot;'+mode+'&quot;)">▥ Scan barcode</button><label class=file>Read photo<input type=file accept="image/*" onchange="readFile(this,&quot;'+mode+'&quot;)"></label></div>'
+}
+function acceptCode(mode,code){
+ code=code.trim()
+ if(mode==='add'){addform.elements.barcode.value=code;return}
+ if(mode==='search'){lookup.value=code;statusFilter.value='all';list();return}
+ let product=S.items.find(p=>p.barcode&&p.barcode===code)
+ if(!product)return warn('Barcode not linked. Open Inventory to link it.')
+ if(!product.qty)return warn('Out of stock')
+ bill.elements.product.value=product.id
+ bill.elements.units.value=1
+ bill.requestSubmit()
+ scanInput.value=''
+}
+async function readFile(input,mode){
+ if(!input.files.length)return
+ const url=URL.createObjectURL(input.files[0])
+ try{let r=await new ZXingBrowser.BrowserMultiFormatReader().decodeFromImageUrl(url);acceptCode(mode,r.getText())}
+ catch{warn('Unreadable barcode. Try a clear, straight photo or type the code.')}
+ finally{URL.revokeObjectURL(url);input.value=''}
+}
+let control,scanId=0
+function stopScan(){
+ scanId++;control?.stop();control=null
+ camera.srcObject?.getTracks().forEach(t=>t.stop())
+ if(scanner.open)scanner.close()
+}
+async function startScan(mode){
+ scanner.showModal()
+ let id=++scanId
+ try{
+ let handle=await new ZXingBrowser.BrowserMultiFormatReader().decodeFromConstraints({video:{facingMode:{ideal:'environment'}}},camera,(r,e,h)=>{
+ if(r&&id===scanId){h.stop();stopScan();acceptCode(mode,r.getText())}
+ })
+ if(id!==scanId)handle.stop();else control=handle
+ }catch{stopScan();warn('Camera unavailable. Allow camera access, upload a photo or type the code.')}
+}
+window.addEventListener('pagehide',stopScan)
+function restock(id){let qty=+prompt('Units received');if(qty)api('restock',{id,qty},'Inventory')}
+const people=k=>S.contacts.filter(x=>x.kind===k)
+const balance=id=>S.entries.reduce((n,e)=>n+(e.person===id?e.amount:0),0)
+const options=k=>people(k).map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('')
+function checkout(){
+ if(syncing)return warn('Wait for sync to finish')
+ let person=+document.getElementById('credit').value
+ let d={cart:{...cart},ref,person:person||null,identity:S.identity,prices:Object.fromEntries(Object.keys(cart).map(id=>[id,item(id).price]))}
+ if(!navigator.onLine)return savePending(d)
+ api('sale',d,'Receipts')
+}
+function ledger(page){
+ const buy=page==='Purchases',kind=buy?'supplier':'customer',who=people(kind),rows=S.entries.filter(e=>(e.kind==='Purchase')===buy)
+ const input=(label,name,extra='required')=>'<label>'+label+'<input name="'+name+'" '+extra+'></label>'
+ const amount='type=number min=0.01 step=0.01 required'
+ view.innerHTML='<h1>'+(buy?'Supplier purchases':'Digital Khata')+'</h1><article class=hero><small>'+(buy?'Total purchases recorded':'Outstanding customer credit')+'</small><b>'+money(rows.reduce((n,e)=>n+e.amount,0))+'</b></article>'+
+ '<section><h2>Add '+kind+'</h2><form id=personForm><div class=grid>'+input('Name','name','required maxlength=60')+input('Phone (optional)','phone','type=tel maxlength=20')+'</div><button>Add '+kind+'</button></form></section>'+
+ '<section><h2>'+(buy?'Receive stock':'Collect payment')+'</h2><p>'+(buy?'Add a supplier and an inventory product first. Unit cost updates using the weighted average.':'Choose a customer during billing for an udhaar sale. Record full or partial repayment here.')+'</p>'+
+ (who.length&&(!buy||S.items.length)?'<form id=entryForm><label>Account<select required name=person><option value="">Select '+kind+'</option>'+options(kind)+'</select></label>'+
+ (buy?'<label>Product<select required name=product>'+S.items.map(i=>'<option value='+i.id+'>'+esc(i.name)+'</option>').join('')+'</select></label><div class=grid>'+input('Units received','units','type=number min=1 required')+input('Purchase cost per unit ₹','cost',amount)+'</div>':input('Payment received ₹','amount',amount))+
+ '<button class=primary>'+(buy?'Save purchase':'Record payment')+'</button></form>':'')+'</section>'+
+ '<section><h2>Accounts</h2>'+table('Name|Phone|'+(buy?'Purchased':'Due'),who.map(c=>[esc(c.name),esc(c.phone)||'—',money(balance(c.id))]))+'</section>'+
+ '<section><h2>History</h2>'+table('Date|Account|Details|Amount',rows.map(e=>[new Date(e.stamp*1000).toLocaleString('en-IN'),esc(who.find(c=>c.id===e.person).name),buy?esc(e.product)+' × '+e.units:e.kind,money(e.amount)]))+'</section>'
+ personForm.onsubmit=e=>{e.preventDefault();api('contact',{kind,...Object.fromEntries(new FormData(e.target))},page)}
+ let f=document.getElementById('entryForm'),key=crypto.randomUUID()
+ if(f)f.onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(f));for(let k in d)d[k]=Math.round(+d[k]*(['amount','cost'].includes(k)?100:1));api(buy?'purchase':'payment',{...d,ref:key},page)}
+}
+
+function saleType(a){
+ let e=S.entries.find(e=>e.kind==='Credit sale'&&e.ref===a.ref)
+ return e?'Udhaar · '+esc(S.contacts.find(c=>c.id===e.person).name):'Paid'
+}
+function draw(){let total=0;basket.innerHTML=table('Item|Units|Subtotal|',Object.entries(cart).map(([k,n])=>{let p=item(k);total+=p.price*n;return [esc(p.name),n,money(p.price*n),'<button onclick="delete cart['+k+'];draw()">Remove</button>']}))+'<br><div class=row><b>'+money(total)+'</b><button class=primary '+(total?'':'disabled')+' onclick="checkout()">Record sale</button></div>'}
+api()
+</script></html>

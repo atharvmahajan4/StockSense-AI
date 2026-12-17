@@ -1,0 +1,223 @@
+"""Single-shop next-week forecasting and local question routing."""
+from collections import defaultdict
+from datetime import date, timedelta
+from functools import lru_cache
+import json, math, re
+
+def series(q,u):
+    today=date.today()
+    values=defaultdict(lambda:[0]*182)
+    start=(today-timedelta(days=182)).timetuple()
+    import time
+    for row in q('SELECT stamp,lines FROM sales WHERE u=? AND stamp>=?',(u,int(time.mktime(start)))):
+        ago=(today-date.fromtimestamp(row['stamp'])).days
+        if 1<=ago<=182:
+            for name,n,_ in json.loads(row['lines']):
+                values[name][-ago]+=n
+    weekly={}
+    products=[dict(p) for p in q('SELECT * FROM items WHERE u=? ORDER BY name',(u,))]
+    for p in products:
+        count=min(26,max(0,((today-date.fromtimestamp(p['created'])).days-1)//7))
+        a=values[p['name']][-count*7:] if count else []
+        weekly[p['name']]=[sum(a[i:i+7]) for i in range(0,len(a),7)]
+    return products,weekly
+
+def features(w):
+    w=w[-4:]
+    return [*w,sum(w)/4,w[-1]-w[-2],max(w)-min(w),w.count(0)]
+
+def predict(weekly, *, legacy=False):
+    """Fit pooled models at each cutoff. Select on 3 rolling weeks and reserve the latest for audit."""
+    eligible={k:v for k,v in weekly.items() if len(v)>=12 and sum(v[:-4])>0}
+    if not legacy:
+        pool={k:v for k,v in weekly.items() if len(v)>=9 and sum(v[:-4])>0}
+        if len(pool)>=10:
+            eligible=pool
+    result={}
+    for k,v in weekly.items():
+        pred=None
+        method='Alert level only'
+        if len(v)>=4 and sum(v):
+            avg=sum(v[-4:-1])/3
+            use_avg=abs(avg-v[-1])<=abs(v[-2]-v[-1])
+            pred=math.ceil(sum(v[-3:])/3 if use_avg else v[-1])
+            method='3-week mean' if use_avg else 'Last week'
+        result[k]=dict(method=method,forecast=pred,audit=None,weeks=len(v))
+    if not eligible:return result
+    from sklearn.ensemble import ExtraTreesRegressor
+    from sklearn.linear_model import Ridge
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    history=defaultdict(list)
+    for lag in [4,3,2,1,0]:
+        train={k:v[:len(v)-lag] for k,v in eligible.items()}
+        X,Y=[],[]
+        for w in train.values():
+            for i in range(4,len(w)):
+                X.append(features(w[:i]))
+                Y.append(w[i])
+        future=[features(w) for w in train.values()]
+        models={'Ridge':make_pipeline(StandardScaler(),Ridge(alpha=3)),
+                'Extra trees':ExtraTreesRegressor(n_estimators=32,min_samples_leaf=2,random_state=5,n_jobs=1)}
+        estimates={n:m.fit(X,Y).predict(future) for n,m in models.items()}
+        if not legacy:
+            from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+            # Learn relative demand across differently sized products.
+            def relative(row):
+                scale=max(1,row[4])
+                return [x/scale for x in row[:7]]+[row[7],math.log1p(scale)]
+            inputs=[relative(row) for row in X]
+            target=[y/max(1,row[4]) for row,y in zip(X,Y)]
+            ahead=[relative(row) for row in future]
+            for name,model in [
+                ('Random forest',RandomForestRegressor(n_estimators=48,min_samples_leaf=4,random_state=7,n_jobs=1)),
+                ('Gradient boost',GradientBoostingRegressor(n_estimators=40,max_depth=2,min_samples_leaf=5,loss='huber',random_state=7))]:
+                ratios=model.fit(inputs,target).predict(ahead)
+                estimates[name]=[ratio*max(1,row[4]) for ratio,row in zip(ratios,future)]
+        for j,(k,w) in enumerate(train.items()):
+            predictions={'Last week':w[-1],'3-week mean':math.ceil(sum(w[-3:])/3)}
+            predictions.update({name:max(0,round(float(a[j]))) for name,a in estimates.items()})
+            history[k].append(predictions)
+    for k,v in eligible.items():
+        h=history[k]
+        scores={name:sum(abs(h[i][name]-v[i-4]) for i in range(3))/3 for name in h[0]}
+        winner=min(scores,key=scores.get)
+        result[k].update(method=winner,forecast=h[4][winner],
+            audit=dict(actual=v[-1],predicted=h[3][winner],baseline=v[-2],
+                       scores={name:round(x,2) for name,x in scores.items()}))
+    return result
+
+def plan(q,u,d):
+    from retail import valid
+    budget=d.get('budget')
+    valid(type(budget)==int and 0<budget<=10**10,'Enter a positive purchase budget')
+    change=d.get('change',0)
+    valid(type(change)==int and -100<=change<=200,'Invalid scenario')
+    items,weeks=series(q,u)
+    model=predict(weeks)
+    rows=[]
+    for p in items:
+        row=model[p['name']]
+        scenario=math.ceil((row['forecast'] or 0)*(100+change)/100)
+        row['scenario']=scenario if row['forecast'] is not None else None
+        need=max(0,scenario+p['minimum']-p['qty'])
+        if p['expiry'] and p['expiry']<date.today().isoformat():
+            need=0
+            row['method']='Review expired stock'
+        elif not p['cost']:
+            need=0
+            row['method']='Missing cost'
+        rows.append(dict(**row,name=p['name'],cost=p['cost'],margin=p['price']-p['cost'],need=need,buy=0))
+    left=budget
+    if d.get('mode')=='margin':
+        from scipy.optimize import milp,Bounds,LinearConstraint
+        candidates=[r for r in rows if r['need'] and r['margin']>0 and r['cost']<=budget]
+        if candidates:
+            sol=milp(c=[-r['margin'] for r in candidates],integrality=1,
+                bounds=Bounds(0,[r['need'] for r in candidates]),
+                constraints=LinearConstraint([r['cost'] for r in candidates],0,budget),
+                options={'time_limit':2,'mip_rel_gap':0.0})
+            valid(sol.success,'Could not confirm an optimum. Try shortage mode.')
+            for r,x in zip(candidates,sol.x):
+                r['buy']=round(float(x))
+                valid(0<=r['buy']<=r['need'],'Invalid order')
+                left-=r['buy']*r['cost']
+            valid(left>=0,'Budget exceeded')
+        return dict(rows=rows,left=left)
+    for r in sorted(rows,key=lambda x:(-x['need']/max(1,x['forecast'] or x['need']),x['cost'])):
+        if r['need']:
+            r['buy']=min(r['need'],left//r['cost'])
+            left-=r['buy']*r['cost']
+    return dict(rows=rows,left=left)
+
+examples={
+ 'profit':['gross profit','profit today','aaj kitna munafa hua','meri kamai kitni hai','मुनाफा कितना है','कमाई'],
+ 'sales':['sales today','total revenue','aaj ki sale kitni hai','kitni bikri hui','आज की बिक्री','sales'],
+ 'best':['top selling products','sabse zyada kya bika','best sellers','sabse jyada bikne wala product','सबसे ज्यादा क्या बिका'],
+ 'credit':['kitna udhaar baki hai','khata','customer outstanding balance','pending dues','उधार कितना है'],
+ 'stock':['low stock','which items are running out','kya khatam hone wala hai','stock kam hai','कम स्टॉक'],
+ 'expiry':['expire hone wale products','expiry','expired products','expiring soon','एक्सपायरी'],
+ 'budget':['purchase plan','restock budget','kya kharidu','budget mein kya lena hai','खरीदारी'],
+ 'forecast':['next week forecast','demand prediction','agle hafte kitni demand','अगले हफ्ते की मांग']}
+@lru_cache(1)
+def index():
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    vector=TfidfVectorizer(analyzer='char_wb',ngram_range=(3,5))
+    pairs=[(k,s) for k,phrases in examples.items() for s in phrases]
+    return vector,vector.fit_transform([s for k,s in pairs]),[k for k,s in pairs]
+
+def ask(q,u,d):
+    text=str(d.get('message','')).lower().strip()[:300]
+    vec,M,labels=index()
+    matches=(M@vec.transform([text]).T).toarray().ravel()
+    intent=labels[matches.argmax()] if matches.max()>=.29 else ''
+    if re.search(r'last month|pichle mahine|yesterday|tomorrow|\bkal\b|delete|remove|update|cancel',text):intent=''
+    days=30 if re.search(r'\b30\b',text) else 7 if re.search(r'\b7\b|last week|pichle hafte',text) else 1
+    def answer(title,source,cols=(),rows=()):
+        return dict(title=title,source=source,cols=cols,rows=rows)
+    def rupees(x):return f'₹{x/100:,.2f}'
+    if intent in ('sales','profit','best'):
+        start=date.today()-timedelta(days=days-1)
+        import time
+        bills=list(q('SELECT * FROM sales WHERE u=? AND stamp>=?',(u,int(time.mktime(start.timetuple())))))
+        src=f'{start} to {date.today()} · {len(bills)} receipts · credit sales included'
+        if intent=='best':
+            counts=defaultdict(int)
+            for b in bills:
+                for name,n,_ in json.loads(b['lines']):counts[name]+=n
+            return answer('Top products by units sold' if counts else 'No sales in this period',src,['Product','Units'],sorted(counts.items(),key=lambda x:-x[1])[:10])
+        field='profit' if intent=='profit' else 'total'
+        label='Gross profit before expenses' if field=='profit' else 'Recorded sales'
+        return answer(label+' · '+rupees(sum(b[field] for b in bills)),src)
+    if intent=='credit':
+        amount=q("SELECT coalesce(sum(amount),0) FROM entries WHERE u=? AND kind IN ('Credit sale','Received')",(u,)).fetchone()[0]
+        return answer('Outstanding customer credit · '+rupees(amount),'Khata · all credit sales less payments')
+    if intent in ('stock','expiry'):
+        items=q('SELECT * FROM items WHERE u=? ORDER BY name',(u,))
+        if intent=='stock':
+            rows=[[p['name'],p['qty'],p['minimum']] for p in items if p['qty']<=p['minimum']]
+            return answer(f'{len(rows)} products at or below alert level','Current inventory',['Product','Left','Alert'],rows)
+        end=(date.today()+timedelta(days=30)).isoformat()
+        rows=[[p['name'],p['expiry']] for p in items if p['qty'] and p['expiry'] and p['expiry']<=end]
+        return answer(f'{len(rows)} dated products to review','Past expiry or due within 30 days · undated items excluded',['Product','Expiry'],rows)
+    if intent=='budget':
+        val=re.search(r'\d+(?:\.\d{1,2})?',text.replace(',',''))
+        if not val:return answer('Enter a budget in rupees.','Try “₹5000 mein kya kharidu?”')
+        from retail import paise
+        amount=paise(val.group())
+        a=plan(q,u,{'budget':amount})
+        return answer('Suggested spend · '+rupees(amount-a['left']),'Planner · recorded costs, no order submitted',['Product','Buy','Cost'],[[r['name'],r['buy'],rupees(r['buy']*r['cost'])] for r in a['rows'] if r['buy']])
+    if intent=='forecast':
+        _,weeks=series(q,u)
+        rows=[[k,v['forecast'],v['method']] for k,v in predict(weeks).items() if v['forecast'] is not None]
+        return answer('Next 7 days' if rows else 'Not enough records to forecast','At least four complete weeks and recorded sales required',['Product','Units','Model'],rows)
+    return answer('I could not match that question.','Ask about sales, profit, top products, low stock, expiry, udhaar, demand or a purchase budget.')
+
+def benchmark(d):
+    """Aggregate a file in memory. Never touches stock, receipts, or shop models."""
+    from retail import decode,valid
+    import csv,io
+    from fastapi import HTTPException
+    raw=decode(d)
+    valid(len(raw)<=4_000_000,'CSV must be under 4 MB')
+    try:
+        reader=csv.DictReader(io.StringIO(raw.decode('utf-8-sig')))
+        valid(reader.fieldnames==['date','product','units'],'Use exactly date,product,units as the header')
+        daily=defaultdict(lambda:defaultdict(int))
+        end=None
+        for i,r in enumerate(reader,2):
+            name=r['product'].strip()
+            day=date.fromisoformat(r['date'])
+            qty=int(r['units'])
+            valid(i<=50001 and len(name) in range(1,81) and 0<=qty<=10000000 and day<=date.today(),f'Check CSV row {i}. Max 50,000 rows.')
+            daily[name][day]+=qty
+            valid(len(daily)<=250,'Use up to 250 products at a time')
+            end=max(end,day) if end else day
+        valid(end is not None,'No sales rows found')
+        weeks={}
+        for name,days in daily.items():
+            n=min(26,((end-min(days)).days+1)//7)
+            weeks[name]=[sum(days.get(end-timedelta(days=j),0) for j in range(7*k,7*k+7)) for k in reversed(range(n))]
+        return dict(end=str(end),rows=[dict(name=k,**v) for k,v in predict(weeks).items()])
+    except HTTPException:raise
+    except Exception:raise HTTPException(400,'Check UTF-8 CSV, YYYY-MM-DD dates and whole units.')

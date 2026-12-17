@@ -1,0 +1,12 @@
+*
+!Dockerfile
+!requirements.txt
+!app.py
+!retail.py
+!storage.py
+!intelligence.py
+!index.html
+!reader.js
+!THIRD_PARTY.md
+!services.py
+!benchmark.json
