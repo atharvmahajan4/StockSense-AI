@@ -40,6 +40,13 @@ def read_rows(d):
             if isinstance(h,dt.datetime):h=h.date()
             out.append(dict(name=str(a or '').strip(),cost=paise(b),price=paise(c),qty=int(str(e)),minimum=int(str(f)),barcode=str(g or '').strip(),expiry=expiry(h)))
         valid(out,'No rows found')
+        names=set();codes=set()
+        for r in out:
+            name=r['name'].casefold();code=r['barcode']
+            valid(0<len(name)<=80 and name not in names,'Check missing or duplicate product names')
+            valid(not code or (code not in codes and re.fullmatch('[A-Za-z0-9._-]{1,64}',code)),'Invalid or duplicate barcode')
+            valid(r['price']>0 and all(0<=r[k]<=10000000 for k in ('cost','price','qty','minimum')),'Check prices and quantities')
+            names.add(name);codes.add(code)
         return dict(rows=out)
     except HTTPException:raise
     except Exception:raise HTTPException(400,'Invalid file or row. Use the template and check values.')
@@ -77,12 +84,15 @@ def export(q,u,d):
                 rows.append([str(dt.datetime.fromtimestamp(e['stamp'])),e['name'],e['kind'],e['product'],e['units'],e['amount']/100])
     elif kind=='sales':
         pay=payments(q('SELECT * FROM contacts WHERE u=?',(u,)),q('SELECT * FROM entries WHERE u=?',(u,)))
-        rows=[['receipt','date','product','units','unit_price','revenue','customer','status','bill_received_once','bill_due_once_fifo','bill_gross_profit_once']]
+        saleinfo={e['ref']:e['data'] for e in history(q,u) if e['kind']=='sale'}
+        rows=[['receipt','date','product','units','unit_price','before_discount_and_tax','customer','status','bill_received_once','bill_due_once_fifo','bill_gross_profit_once','mode','discount_once','gst_once','bill_total_once']]
         for s in q('SELECT * FROM sales WHERE u=? ORDER BY id DESC',(u,)):
             b=pay.get(s['ref'],dict(customer='',paid=s['total'],due=0))
+            m=saleinfo.get(s['ref'],{})
+            if s['ref'] in pay:b['paid']+=m.get('paid',0)
             status='Paid' if not b['due'] else ('Partial' if b['paid'] else 'Udhaar')
             for i,(name,n,p) in enumerate(json.loads(s['lines'])):
-                rows.append([s['id'],str(dt.datetime.fromtimestamp(s['stamp'])),name,n,p/100,n*p/100,b['customer'],status]+([None]*3 if i else [b['paid']/100,b['due']/100,s['profit']/100]))
+                rows.append([s['id'],str(dt.datetime.fromtimestamp(s['stamp'])),name,n,p/100,n*p/100,b['customer'],status]+([None]*3 if i else [b['paid']/100,b['due']/100,s['profit']/100])+([None]*4 if i else [m.get('method','Unspecified'),m.get('discount',0)/100,m.get('tax',0)/100,s['total']/100]))
     elif d.get('type')!='template':
         for i in q('SELECT * FROM items WHERE u=? ORDER BY id',(u,)):
             rows.append([i['name'],i['cost']/100,i['price']/100,i['qty'],i['minimum'],i['barcode'] or '',i['expiry'] or ''])
@@ -104,7 +114,7 @@ def export(q,u,d):
         for col in sheet.columns:
             sheet.column_dimensions[col[0].column_letter].width=min(55,max(14,max(len(str(c.value)) for c in col)+5))
         if kind=='sales' and len(rows)>1:
-            sheet.append(['Total',None,None,sum(r[3] for r in rows[1:]),None,round(sum(r[5] for r in rows[1:]),2),None,None]+[round(sum(r[i] or 0 for r in rows[1:]),2) for i in (8,9,10)])
+            sheet.append(['Total',None,None,sum(r[3] for r in rows[1:]),None,round(sum(r[5] for r in rows[1:]),2),None,None]+[round(sum(r[i] or 0 for r in rows[1:]),2) for i in (8,9,10)]+[None]+[round(sum(r[i] or 0 for r in rows[1:]),2) for i in (12,13,14)])
         w.save(f)
         return Response(f.getvalue(),media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     f=io.StringIO()
@@ -142,3 +152,91 @@ def scan(d):
     return dict(text='\n'.join(raw),items=items[:100])
 
 from intelligence import plan
+
+def history(q,u):
+    return [dict(kind=r['kind'],ref=r['ref'],actor=r['actor'],stamp=r['stamp'],data=json.loads(r['detail']))
+            for r in q('SELECT * FROM journal WHERE u=? ORDER BY id DESC',(u,))]
+
+def change(q,u,action,d,num):
+    if action=='expense':
+        label=str(d.get('label','')).strip()
+        valid(0<len(label)<=80,'Enter expense description')
+        return dict(label=label,amount=num(d.get('amount'),1))
+    if action=='supplierPay':
+        who=num(d.get('person'),1)
+        amount=num(d.get('paid'),1)
+        due=sum(e['data'].get('total',0)-e['data']['paid'] for e in history(q,u)
+                if e['kind'] in ('purchase','supplierPay') and e['data']['person']==who)
+        valid(amount<=due,'Payment exceeds recorded supplier balance')
+        return dict(person=who,paid=amount)
+    if action=='refund':
+        bill=q('SELECT * FROM sales WHERE id=? AND u=?',(num(d.get('id'),1),u)).fetchone()
+        valid(bill and bill['total']>0,'Select an active bill')
+        entry=q("SELECT * FROM journal WHERE kind='sale' AND u=? AND ref=?",(u,bill['ref'])).fetchone()
+        valid(entry,'Older bills have no saved cost snapshot')
+        m=json.loads(entry['detail'])
+        lines=json.loads(bill['lines'])
+        valid(d.get('expected')==bill['total'],'Bill changed. Refresh first.')
+        credit=q("SELECT * FROM entries WHERE u=? AND ref=? AND kind='Credit sale'",(u,bill['ref'])).fetchone()
+        if credit:
+            settlement=payments([],q('SELECT * FROM entries WHERE u=?',(u,)))[bill['ref']]
+            valid(not settlement['paid'] and not m['paid'],'Credit bill already has payments. Reconcile manually.')
+        cancel=d.get('line') is None
+        valid(cancel or not (m['tax'] or m['discount']),'Use full cancellation for a discounted or taxed sale')
+        idx=None if cancel else num(d['line'])
+        valid(cancel or idx<len(lines),'Choose item')
+        removed=[]; keep=[]; cost=amount=0; products=[]
+        for i,(name,n,price) in enumerate(lines):
+            pid,unit=m['products'][i]
+            count=n if cancel else num(d.get('units'),1) if idx==i else 0
+            valid(count<=n,'Too many units')
+            if count:
+                valid(q('UPDATE items SET qty=qty+? WHERE id=? AND u=? AND qty+?<=10000000',(count,pid,u,count)).rowcount,'Check original stock record')
+                cost+=count*unit
+                amount+=price*count
+                removed.append([name,count,price])
+            if count<n:
+                keep.append([name,n-count,price])
+                products.append([pid,unit])
+        if cancel:amount=bill['total']
+        profit=0 if not keep else bill['profit']-amount+cost
+        q('UPDATE sales SET total=?,profit=?,lines=? WHERE u=? AND id=?',(bill['total']-amount,profit,json.dumps(keep),u,bill['id']))
+        if credit:
+            q('UPDATE entries SET amount=amount-? WHERE u=? AND id=?',(amount,u,credit['id']))
+        m.update(products=products,paid=0 if credit else bill['total']-amount)
+        if not keep:m.update(tax=0,discount=0,gst=0)
+        q('UPDATE journal SET detail=? WHERE id=?',(json.dumps(m),entry['id']))
+        return dict(bill=bill['id'],items=removed,amount=amount,credit=bool(credit),cancelled=not keep,originalTotal=bill['total'],originalProfit=bill['profit'])
+    p=q('SELECT * FROM items WHERE id=? AND u=?',(num(d.get('id'),1),u)).fetchone()
+    valid(p,'Product missing')
+    if action=='delete':
+        valid(not p['qty'],'Only remove zero-stock products')
+        valid(not any(any(x[0]==p['id'] for x in e['data']['products']) for e in history(q,u) if e['kind']=='sale'),'Keep this product for possible returns')
+        q('DELETE FROM items WHERE u=? AND id=?',(u,p['id']))
+        return dict(name=p['name'])
+    if action=='batch':
+        label=str(d.get('batch','')).strip()
+        name=p['name']+' · '+label
+        day=expiry(d.get('expiry'))
+        valid(label and len(name)<=80 and day,'Supply a batch number and expiry')
+        valid(q('INSERT OR IGNORE INTO items(u,name,cost,price,qty,minimum,expiry,created) VALUES(?,?,?,?,?,?,?,?)',
+            (u,name,num(d.get('cost')),p['price'],num(d.get('qty')),p['minimum'],day,int(time.time()))).rowcount,'Duplicate batch')
+        return dict(parent=p['id'],name=name,expiry=day)
+    price=num(d.get('price'),1);minimum=num(d.get('minimum'))
+    q('UPDATE items SET price=?,minimum=?,expiry=? WHERE id=? AND u=?',(price,minimum,expiry(d.get('expiry')),p['id'],u))
+    return dict(name=p['name'],oldPrice=p['price'],price=price,minimum=minimum)
+
+def margins(q,u,bills):
+    meta={e['ref']:e['data'] for e in history(q,u) if e['kind']=='sale'}
+    amounts={}
+    for b in bills:
+        m=meta.get(b['ref'])
+        if not m:continue
+        subtotal=b['total']-m['tax']+m['discount']
+        base=allocated=0
+        for (name,n,p),(_,cost) in zip(json.loads(b['lines']),m['products']):
+            base+=n*p
+            share=base*m['discount']//subtotal
+            amounts[name]=amounts.get(name,0)+n*(p-cost)-(share-allocated)
+            allocated=share
+    return sorted(amounts.items(),key=lambda r:-r[1])

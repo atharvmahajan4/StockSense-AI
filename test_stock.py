@@ -161,3 +161,48 @@ with tempfile.TemporaryDirectory() as folder:
         errors=sum(abs(x['audit'][key]-x['weekly'][-1]) for x in sample)
         assert abs(errors/sum(x['weekly'][-1] for x in sample)-evidence['metrics'][key]['wape'])<1e-8
     print('Benchmark totals verified')
+    import io,openpyxl,restore
+    from cryptography.exceptions import InvalidTag
+    def ok(path,**d):
+        r=post(b,path,**d)
+        assert r.is_success,(path,r.text[:120])
+        return r.json()
+    p=next(x for x in ok('add',name='Sample',cost=800,price=1500,qty=10,minimum=3)['items'] if x['name']=='Sample')
+    pid=p['id']
+    ok('batch',ref='ba',id=pid,batch='2',qty=2,cost=850,expiry='2030-02-01')
+    assert post(a,'delete',ref='unauthorized',id=pid).status_code==400
+    customer=next(x for x in ok('contact',name='Anvesha Sengar',kind='customer')['contacts'] if x['name']=='Anvesha Sengar')['id']
+    cart={str(pid):1}
+    s=ok('sale',cart=cart,ref='sample',person=customer,advance=400,gst=500,method='UPI',discount=100)['sales'][0]
+    assert (s['total'],s['profit'],s['settlement']['due'])==(1470,600,1070)
+    assert post(b,'refund',ref='no',id=s['id'],expected=1470).status_code==400
+    ok('payment',person=customer,amount=1070,ref='received')
+    assert '₹0.00' in ok('ask',message='Anvesha se kitne paise lene hain?')['title']
+    assert ok('ask',message='Sabse profitable product?')['rows']
+    sheet=openpyxl.load_workbook(io.BytesIO(post(b,'export',type='sales',xlsx=True).content)).active
+    assert [sheet.cell(2,i).value for i in (9,10,15)]==[14.7,0,14.7]
+    sale=ok('sale',cart={str(pid):2},ref='return',method='Cash')['sales'][0]
+    for _ in range(2):
+        assert ok('refund',id=sale['id'],expected=3000,line=0,units=1,ref='once')['sales'][0]['total']==1500
+    assert ok('refund',id=sale['id'],expected=1500,ref='cancel')['sales'][0]['total']==0
+    supplier=next(x for x in ok('contact',name='Warehouse',kind='supplier')['contacts'] if x['name']=='Warehouse')['id']
+    ok('purchase',person=supplier,ref='inv',invoiceNo='A1',paid=200,product=pid,units=1,cost=800)
+    ok('supplierPay',person=supplier,ref='pay',paid=600)
+    assert post(b,'supplierPay',person=supplier,ref='over',paid=1).status_code==400
+    ok('expense',label='Rent',amount=1000,ref='rent')
+    path=Path(folder)/'backup';dest=Path(folder)/'restored.sqlite'
+    path.write_bytes(post(b,'backup',password='testbackup-only').content)
+    try:restore.restore(path,dest,'wrong')
+    except InvalidTag:pass
+    else:assert False
+    restore.restore(path,dest,'testbackup-only')
+    with app.closing(app.sqlite3.connect(dest)) as conn:
+        assert conn.execute('SELECT count(*) FROM users').fetchone()[0]==1
+        assert not conn.execute('SELECT * FROM sessions').fetchall()
+        assert conn.execute('SELECT qty FROM items WHERE id=?',(pid,)).fetchone()[0]==10
+    code=ok('recovery',password='testonly123')['code']
+    credentials=dict(code=code,email='test1@example.org',password='changed-pass')
+    assert ok('recover',**credentials)['reset']
+    assert post(b,'recover',**credentials).status_code==400
+    assert 'identity' not in ok('state')
+    print('Payments, export, stock reversals, supplier balance, backup and recovery passed')

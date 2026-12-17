@@ -1,3 +1,4 @@
+import json
 import services
 import intelligence
 import storage, retail, datetime as dt
@@ -24,9 +25,9 @@ async def limits(request,call_next):
         if not size.isdecimal() or len(size)>10 or int(size)>11_300_000:
             return JSONResponse({'detail':'Invalid request size'},status_code=413)
         action=request.url.path.rsplit('/',1)[-1]
-        if action in ('signup','login','google','scan','benchmark','plan','ask','outlook','explain'):
+        if action in ('recovery','recover','backup','signup','login','google','scan','benchmark','plan','ask','outlook','explain'):
             now=time.monotonic()
-            group='auth' if action in ('signup','login','google') else action
+            group='auth' if action in ('recover','recovery','backup','signup','login','google') else action
             key=(request.client.host if request.client else 'local',group)
             bucket=attempts[key]
             while bucket and bucket[0]<=now-60:bucket.popleft()
@@ -55,8 +56,10 @@ def connect():
     c.row_factory=sqlite3.Row
     return c
 
-with closing(connect()) as c:
+def initialize(c):
     c.executescript("""
+    CREATE TABLE IF NOT EXISTS recovery(member BIGINT PRIMARY KEY,digest TEXT,expires BIGINT);
+    CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY,u INTEGER,actor INTEGER,kind TEXT,ref TEXT,stamp INTEGER,detail TEXT,UNIQUE(u,kind,ref));
     CREATE TABLE IF NOT EXISTS installation(id INTEGER PRIMARY KEY,scope TEXT);
     CREATE TABLE IF NOT EXISTS staff(member BIGINT PRIMARY KEY,owner BIGINT,job TEXT,active INTEGER);
     CREATE TABLE IF NOT EXISTS operators(owner BIGINT,ref TEXT,member BIGINT,PRIMARY KEY(owner,ref));
@@ -81,6 +84,11 @@ with closing(connect()) as c:
     c.execute('INSERT OR IGNORE INTO installation VALUES(1,?)',(secrets.token_hex(12),))
     scope=c.execute('SELECT scope FROM installation WHERE id=1').fetchone()[0]
     c.commit()
+
+    return scope
+
+with closing(connect()) as c:
+    scope=initialize(c)
 
 @app.get('/health')
 def health():
@@ -122,6 +130,16 @@ def api(action:str,d:dict,request:Request,response:Response):
     token=request.cookies.get('sid','')
     with closing(connect()) as c,c:
         q=c.execute
+        if action=='recover':
+            pw=d.get('password','')
+            check(isinstance(pw,str) and 10<=len(pw)<=256,'Use 10–256 characters')
+            digest=hashlib.sha256(str(d.get('code','')).strip().encode()).hexdigest()
+            row=q('SELECT id FROM users WHERE login=? AND secret IS NOT NULL',(str(d.get('email','')).lower().strip(),)).fetchone()
+            check(row and q('DELETE FROM recovery WHERE member=? AND digest=? AND expires>?',(row[0],digest,int(time.time()))).rowcount,'Invalid or expired recovery code')
+            salt=secrets.token_hex(16)
+            q('UPDATE users SET secret=? WHERE id=?',(salt+password(pw,salt),row[0]))
+            q('DELETE FROM sessions WHERE u=?',(row[0],))
+            return {'reset':True}
         if action in ('signup','login','google'):
             if action=='google':
                 check(client,'Google is not configured')
@@ -158,7 +176,9 @@ def api(action:str,d:dict,request:Request,response:Response):
             response.delete_cookie('sid')
             return {}
         row=q('SELECT u,shop FROM users JOIN sessions ON users.id=u WHERE token=? AND expires>?',(token,int(time.time()))).fetchone()
-        if not row:return {'client':client}
+        if not row:
+            if action in ('backup','recovery'):raise HTTPException(401,'Sign in again')
+            return {'client':client}
         u,shop=row['u'],row['shop']
         actor=u
         job='Owner'
@@ -167,10 +187,10 @@ def api(action:str,d:dict,request:Request,response:Response):
             if not employee['active']:raise HTTPException(403,'Staff access disabled')
             u,job=employee['owner'],employee['job']
             shop=q('SELECT shop FROM users WHERE id=?',(u,)).fetchone()[0]
-            allowed={'state','login','google','logoutAll','password'}
+            allowed={'recovery','state','login','google','logoutAll','password'}
             if job=='Cashier':allowed.add('sale')
             if job=='Accountant':allowed.update(['export','payment'])
-            if job=='Manager':allowed.update(['sale','export','ask','benchmark','plan','scan','preview','expiry','add','bulk','barcode','restock','contact','purchase','payment','invoice','outlook'])
+            if job=='Manager':allowed.update(['edit','batch','expense','supplierPay','sale','export','ask','benchmark','plan','scan','preview','expiry','add','bulk','barcode','restock','contact','purchase','payment','invoice','outlook'])
             if action not in allowed:raise HTTPException(403,'Your role does not allow this action')
         identity=f'{scope}-{u}-{actor}'
         if d.get('identity',identity)!=identity:raise HTTPException(409,'Account changed. Reload before continuing.')
@@ -182,7 +202,15 @@ def api(action:str,d:dict,request:Request,response:Response):
         if action=='explain':
             check(not cloud or os.getenv('STOCKSENSE_ENABLE_GEMINI')=='1','Cloud AI disabled')
             return services.explain(d)
+        if action=='recovery':
+            secret=q('SELECT secret FROM users WHERE id=?',(actor,)).fetchone()[0]
+            check(secret and secrets.compare_digest(password(str(d.get('password','')),secret[:32]),secret[32:]),'Use current password. Google users recover through Google.')
+            code=secrets.token_urlsafe(24)
+            q('DELETE FROM recovery WHERE member=?',(actor,))
+            q('INSERT INTO recovery VALUES(?,?,?)',(actor,hashlib.sha256(code.encode()).hexdigest(),int(time.time())+90*86400))
+            return {'code':code}
         if action=='password':
+            q('DELETE FROM recovery WHERE member=?',(actor,))
             pw=d.get('newPassword','')
             old=d.get('currentPassword','')
             secret=q('SELECT secret FROM users WHERE id=?',(actor,)).fetchone()[0]
@@ -204,6 +232,25 @@ def api(action:str,d:dict,request:Request,response:Response):
             member=num(d.get('member'),1)
             check(q('UPDATE staff SET active=1-active WHERE member=? AND owner=?',(member,u)).rowcount)
             q('DELETE FROM sessions WHERE u=?',(member,))
+        if action=='backup':
+            from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+            pw=d.get('password','')
+            check(isinstance(pw,str) and 12<=len(pw)<=256,'Use 12–256 characters')
+            if storage.url:q('SELECT id FROM users WHERE id=? FOR UPDATE',(u,))
+            else:q('BEGIN IMMEDIATE')
+            with closing(sqlite3.connect(':memory:')) as local:
+                initialize(local)
+                salt=secrets.token_hex(16)
+                local.execute('INSERT INTO users(id,login,secret,shop) VALUES(?,?,?,?)',(u,'owner@backup.local',salt+password(pw,salt),shop))
+                for table in ('contacts','entries','items','sales','journal'):
+                    for row in q('SELECT * FROM '+table+' WHERE u=?',(u,)):
+                        values=dict(row)
+                        local.execute('INSERT INTO '+table+' ('+','.join(values)+') VALUES ('+','.join('?' for _ in values)+')',tuple(values.values()))
+                local.commit()
+                nonce=secrets.token_bytes(12);salt=secrets.token_bytes(16)
+                key=hashlib.pbkdf2_hmac('sha256',pw.encode(),salt,600000)
+                data=salt+nonce+AESGCM(key).encrypt(nonce,local.serialize(),b'StockSense-1')
+                return Response(content=data,media_type='application/octet-stream',headers={'Cache-Control':'no-store'})
         if action=='benchmark':return intelligence.benchmark(d)
         if action=='ask':return intelligence.ask(q,u,d)
         if action=='plan':return retail.plan(q,u,d)
@@ -211,6 +258,20 @@ def api(action:str,d:dict,request:Request,response:Response):
         if action=='preview':return retail.read_rows(d)
         if action=='export':return retail.export(q,u,d)
         if storage.url:q('SELECT id FROM users WHERE id=? FOR UPDATE',(u,))
+        def log(kind,ref,detail):
+            q('INSERT INTO journal(u,actor,kind,ref,stamp,detail) VALUES(?,?,?,?,?,?)',(u,actor,kind,ref,int(time.time()),json.dumps(detail)))
+        if action in ('edit','delete','batch','expense','supplierPay','refund'):
+            q('BEGIN IMMEDIATE')
+            key=d.get('ref')
+            check(isinstance(key,str) and 1<=len(key)<=64)
+            if not q('SELECT id FROM journal WHERE u=? AND kind=? AND ref=?',(u,action,key)).fetchone():
+                info=retail.change(q,u,action,d,num)
+                log(action,key,info)
+        if action in ('access','staff','payment','contact','expiry','restock','add','bulk','barcode','invoice'):
+            if action in ('payment','invoice'):
+                if isinstance(d.get('ref'),str) and not q('SELECT id FROM journal WHERE u=? AND kind=? AND ref=?',(u,action,d['ref'])).fetchone():
+                    log(action,d['ref'],{})
+            else:log(action,secrets.token_hex(16),{})
         if action=='expiry':
             check(q('UPDATE items SET expiry=? WHERE u=? AND id=?',(retail.expiry(d.get('expiry')),u,num(d.get('id'),1))).rowcount)
         if action in ('add','barcode','bulk'):
@@ -246,7 +307,7 @@ def api(action:str,d:dict,request:Request,response:Response):
             q('INSERT INTO entries(u,person,kind,amount,product,units,ref,stamp) VALUES(?,?,?,?,?,?,?,?)',
               (u,person,kind,amount,product,units,ref+suffix,int(time.time())))
         if action in ('purchase','payment','invoice'):
-            q('BEGIN IMMEDIATE')
+            if action=='purchase':q('BEGIN IMMEDIATE')
             ref=d.get('ref')
             check(isinstance(ref,str) and 1<=len(ref)<=64)
             if action=='invoice':
@@ -255,6 +316,11 @@ def api(action:str,d:dict,request:Request,response:Response):
             if not q('SELECT id FROM entries WHERE u=? AND ref=?',(u,ref)).fetchone():
                 if action!='payment':
                     person=contact('supplier')
+                    invoice=str(d.get('invoiceNo','')).strip()
+                    check(len(invoice)<=60)
+                    journal=retail.history(q,u)
+                    check(not invoice or not any(e['kind']=='purchase' and e['data']['person']==person and e['data']['invoice'].casefold()==invoice.casefold() for e in journal),'Invoice already recorded for this supplier')
+                    gross=0
                     for idx,r in enumerate(d['rows'] if action=='invoice' else [d]):
                         n=num(r.get('units'),1)
                         cost=num(r.get('cost'),1)
@@ -263,7 +329,11 @@ def api(action:str,d:dict,request:Request,response:Response):
                         qty=it['qty']+n
                         avg=(it['qty']*it['cost']+n*cost+qty//2)//qty
                         q('UPDATE items SET qty=?,cost=? WHERE id=? AND u=?',(qty,avg,it['id'],u))
+                        gross+=n*cost
                         record(person,'Purchase',n*cost,it['name'],n,suffix=':'+str(idx) if idx else '')
+                    paid=d.get('paid',gross)
+                    check(type(paid)==int and 0<=paid<=gross,'Check supplier payment')
+                    log('purchase',ref,dict(invoice=invoice,person=person,total=gross,paid=paid))
                 else:
                     person=contact('customer')
                     amount=d.get('amount')
@@ -271,7 +341,6 @@ def api(action:str,d:dict,request:Request,response:Response):
                     check(type(amount)==int and 0<amount<=balance,'Payment must be within the outstanding balance')
                     record(person,'Received',-amount)
         if action=='sale':
-            import json
             check(job!='Cashier' or d.get('person') is None,'Cashier can record paid sales only')
             q('BEGIN IMMEDIATE')
             ref=d['ref']
@@ -279,7 +348,7 @@ def api(action:str,d:dict,request:Request,response:Response):
             if not q('SELECT id FROM sales WHERE u=? AND ref=?',(u,ref)).fetchone():
                 check(0<len(d['cart'])<=100)
                 total=profit=0
-                lines=[]
+                lines=[]; products=[]
                 for k,v in d['cart'].items():
                     num(v,1)
                     item=q('SELECT * FROM items WHERE id=? AND u=?',(k,u)).fetchone()
@@ -289,12 +358,25 @@ def api(action:str,d:dict,request:Request,response:Response):
                     check(not item['expiry'] or item['expiry']>=dt.date.today().isoformat(),'Product past recorded expiry')
                     total+=v*item['price']
                     profit+=v*(item['price']-item['cost'])
+                    products.append([item['id'],item['cost']])
                     lines.append([item['name'],v,item['price']])
+                method=d.get('method','Unspecified')
+                check(method in ('Cash','UPI','Card','Unspecified'))
+                discount=num(d.get('discount',0))
+                rate=num(d.get('gst',0))
+                check(discount<total and rate<=4000,'Check discount and GST')
+                tax=((total-discount)*rate+5000)//10000
+                total+=tax-discount
+                profit-=discount
+                paid=d.get('advance',0) if d.get('person') is not None else total
+                check(type(paid)==int and 0<=paid<=total,'Check payment amount')
+                log('sale',ref,dict(method=method,discount=discount,gst=rate,tax=tax,paid=paid,products=products,original=lines))
                 q('INSERT INTO sales(u,total,profit,lines,stamp,ref) VALUES(?,?,?,?,?,?)',
                   (u,total,profit,json.dumps(lines),int(time.time()),ref))
                 q('INSERT INTO operators VALUES(?,?,?)',(u,ref,actor))
                 if d.get('person') is not None:
-                    record(contact('customer'),'Credit sale',total)
+                    person=contact('customer')
+                    if paid<total:record(person,'Credit sale',total-paid)
         staff=[]
         if job=='Owner':
             staff=[dict(x) for x in q("""SELECT login,member,job,active,
@@ -313,4 +395,13 @@ def api(action:str,d:dict,request:Request,response:Response):
             pay=retail.payments(state['contacts'],state['entries'])
             for bill in state['sales']:
                 bill['settlement']=pay.get(bill['ref'])
+        history=retail.history(q,u)
+        if job!='Cashier':state['journal']=[{**e,'data':{}} if e['kind']=='sale' else e for e in history]
+        meta={e['ref']:e['data'] for e in history if e['kind']=='sale'}
+        for b in state['sales']:
+            m=meta.get(b['ref'])
+            if m:
+                b['info']={k:v for k,v in m.items() if k not in ('products','original')}
+                if job!='Cashier':b['costs']=[r[1] for r in m['products']]
+                if b.get('settlement'):b['settlement']['paid']+=m['paid']
         return state

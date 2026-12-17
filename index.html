@@ -28,7 +28,7 @@ input[type=file]{max-width:100%}nav{flex-wrap:wrap}@media print{select,input[typ
 @media(min-width:1051px){main:has(nav){display:grid;grid-template-columns:172px minmax(0,1fr);gap:0 26px;max-width:1320px;width:93%}nav{position:sticky;top:16px;display:flex;flex-direction:column;align-items:stretch;align-self:start;padding:10px;gap:4px}nav button{text-align:left;padding:11px 14px}nav button.active{box-shadow:0 3px 8px #0c8f6530}.trail{grid-column:1/-1}#view{min-width:0}#view>h1{margin-top:1px}.grid article{padding:20px}.grid article b{font-size:22px}}
 @media(max-width:650px){#view{min-width:0}#user{width:100%;display:flex;justify-content:space-between;align-items:center}nav{gap:3px}#view section{border-radius:13px}.auth{padding:23px}nav button{padding:11px 1px}.filters button{font-size:12px}#cityForm input{width:100%}}
 #weekBars{display:flex;align-items:flex-end;height:160px;gap:1%;margin-bottom:12px}#weekBars button{flex:1;padding:0;border:0;border-radius:5px 5px 0 0}#weekBars button:hover{opacity:.65}#skuChoice{width:100%}#view{min-width:0}@media print{main:has(nav){display:block!important}nav,.trail,header,button:not(#weekBars button){display:none!important}#view:has(.paper)>:not(.paper){display:none!important}*{print-color-adjust:exact}td{white-space:normal}section{box-shadow:none}}
-</style>
+dialog{color:inherit;background:inherit;border:1px solid #759b98;border-radius:16px;padding:22px;max-width:min(420px,94vw)}dialog::backdrop{background:#04232999}meter{display:block;width:95%}button{min-height:38px}section{overflow:auto}#view section+section{margin-top:18px}button:focus-visible{outline:3px solid #d78b2e}#safeCode{overflow-wrap:anywhere} @media(max-width:650px){nav{display:flex!important;overflow:auto;flex-wrap:nowrap!important;max-width:100%}nav button{flex:none;width:auto}input,select{font-size:16px}td,th{padding:9px}#view{width:100%}}@media print{form,dialog{display:none!important}}body[aria-busy=true]{cursor:progress}body[aria-busy=true] button.primary{opacity:.6}</style>
 <header><strong><i>▰</i> StockSense <i>AI</i></strong><button id=toggle onclick="theme(document.documentElement.dataset.mode==='dark'?'light':'dark')"></button><div id=user></div></header><main id=root></main><div role=alert id=err></div>
 <dialog id=scanner oncancel="stopScan()"><div class=row><h2>Centre the barcode</h2><button onclick="stopScan()">Close</button></div><video muted playsinline id=camera></video></dialog><script src="/reader.js"></script><script>
 let S={},cart={},ref=crypto.randomUUID(),timer
@@ -125,7 +125,7 @@ function contextPanel(){
    }catch{}
  }
  if(stamp!==request)return
- box.innerHTML='<h3>Next 45 days · India</h3>'+(a.events.length?table('Date|Holiday',a.events.map(row=>row.map(esc))):'No listed holidays')+'<p>'+esc(a.error)+'</p>'+(a.weather.length?'<h3>'+esc(a.place)+'</h3><small>Retrieved '+new Date(a.fetched*1000).toLocaleString('en-IN')+'</small>'+table('Date|High °C|Rain chance',a.weather.map(([t,h,p])=>[esc(t),h==null?'—':Number(h),p==null?'—':Number(p)+'%'])):'')
+ box.innerHTML='<h3>Next 45 days · India</h3>'+(a.events.length?table('Date|Holiday',a.events.map(row=>row.map(esc))):'No listed holidays')+'<p>'+esc(a.error)+'</p>'+(a.weather.length?'<h3>'+esc(a.place)+'</h3><small>Retrieved '+new Date(a.fetched*1000).toLocaleString('en-IN')+'</small>'+(a.provider?'<p>MET Norway · highest sampled temperature remaining per day. Rain chance unavailable. <a href="https://api.met.no/">Source</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>':'')+table(a.provider?'Date|Sample peak °C|Rain chance':'Date|High °C|Rain chance',a.weather.map(([t,h,p])=>[esc(t),h==null?'—':Number(h),p==null?'—':Number(p)+'%'])):'')
  }catch(e){if(stamp===request)box.textContent=e.message}
  }
  cityForm.onsubmit=e=>{e.preventDefault();lookup(e.target.city.value)}
@@ -144,7 +144,11 @@ function describeLast(area){
  node.append(b)
 }
 
+let saving=false
 async function api(a='state',d={},page='Overview'){
+if(saving)return warn('Please wait until the current request finishes.')
+saving=true
+document.body.setAttribute('aria-busy','true')
 try{
 let r=await fetch('/api/'+a,{method:'POST',headers:{'Content-Type':'application/json','X-Stock':'1'},body:JSON.stringify({identity:S.identity,...d})}),x=await r.json()
 if(!r.ok)return warn(x.detail)
@@ -156,9 +160,13 @@ user.innerHTML=esc(S.shop)+' · '+S.role+' &nbsp; <button onclick="api(\'logout\
 if(a==='password')warn('Saved new password');if(a=='sale'){cart={};ref=crypto.randomUUID()}
 show(page)
 if(['login','signup','google','state'].includes(a)&&!problem&&!syncing&&pending().length)syncBills()
-}catch(e){if(a==='sale'&&e instanceof TypeError&&d.ref===ref&&d.identity===S.identity)return savePending(d);warn('Could not finish. Check the local server and refresh.');console.error(e)}}
+}catch(e){if(a==='sale'&&e instanceof TypeError&&d.ref===ref&&d.identity===S.identity)return savePending(d);warn('Could not finish. Check the local server and refresh.');console.error(e)}finally{saving=false;document.body.removeAttribute('aria-busy')}}
 function auth(reg=false){
 root.innerHTML='<section class=auth><p>RETAIL WORKSPACE</p><h1>'+(reg?'Set up your shop':'Welcome back')+'</h1><form id=loginform>'+(reg?'<label>Shop name<input required name=shop maxlength=60></label>':'')+'<label>Email<input type=email required name=email></label><label>Password<input type=password required minlength=8 name=password placeholder="8+ characters"></label><button class=primary>'+(reg?'Create account':'Sign in')+'</button></form><br><button onclick="auth('+!reg+')">'+(reg?'Already registered? Sign in':'Create a shop account')+'</button><br><br><div id=g></div></section>'
+if(!reg){
+ loginform.insertAdjacentHTML('afterend','<details><summary>Forgot password?</summary><form id=restore><label>Email<input required type=email name=email></label><label>Saved recovery code<input required type=password name=code></label><label>New password<input type=password name=password required minlength=10></label><button>Reset password</button></form><small>Generate a code in Sync before losing access. Google users recover through Google.</small></details>')
+ restore.onsubmit=async e=>{e.preventDefault();try{await fileAPI('recover',Object.fromEntries(new FormData(e.target)));auth();warn('Password reset. Sign in again.')}catch(x){warn(x.message)}}
+}
 loginform.onsubmit=e=>{e.preventDefault();api(reg?'signup':'login',Object.fromEntries(new FormData(e.target)))}
 if(!S.client)g.innerHTML='<details><summary>Set up Google sign-in</summary><p>Save your Web Client ID in google-client.txt and restart the app. Use '+esc(location.origin)+' as the authorized JavaScript origin. See README for details.</p></details>'
 if(S.client){g.textContent='Loading Google sign-in…';let script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.onerror=()=>g.textContent="Google unavailable. Check your internet connection.";script.onload=()=>{g.textContent="";google.accounts.id.initialize({client_id:S.client,callback:r=>api('google',{credential:r.credential})});google.accounts.id.renderButton(g,{theme:'outline',size:'large'})};document.head.append(script)}
@@ -167,8 +175,8 @@ const table=(h,rows)=>'<table><tr>'+h.split('|').map(v=>'<th>'+v+'</th>').join('
 async function fileAPI(action,d){
  let r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Stock':'1'},body:JSON.stringify({identity:S.identity,...d})})
  if(!r.ok)throw Error((await r.json()).detail)
- if(action==='export'&&!(r.headers.get('content-type')||'').includes('json')){
-  let a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=d.type+(d.xlsx?'.xlsx':'.csv');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return
+ if(['backup','export'].includes(action)&&!(r.headers.get('content-type')||'').includes('json')){
+  let a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=action==='backup'?'shop-'+todayIN()+'.ssbackup':d.type+(d.xlsx?'.xlsx':'.csv');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return
  }
  let result=await r.json()
  if('client' in result)throw Error('Sign in again')
@@ -207,14 +215,14 @@ function toolsPage(){
 }
 let transcript=[]
 function copilot(){
- view.innerHTML='<h1>StockSense Copilot</h1><section class=hero><h2>Ask about your shop</h2><small>Read-only · Answers use your saved records. English, Hindi and Hinglish questions supported. Replies in English.</small></section><div id=prompts class=filters></div><section><div id=messages aria-live=polite></div><form id=question><label>Question<input name=message required maxlength=300 placeholder="Aaj kitna profit hua?"></label><button class=primary>Ask Copilot</button></form><br><button id=clearChat>Clear chat</button></section><small>Last 8 answers kept in this tab until reload. Check the date range shown with each answer.</small>'
+ view.innerHTML='<h1>StockSense Copilot</h1><section class=hero><h2>Ask about your shop</h2><small>Read-only · Answers use your saved records. English, Hindi and Hinglish questions supported. Try “Kal ki sales?”, “Maggi ka stock?” or “Profit kaise badhega?”</small></section><div id=prompts class=filters></div><section><div id=messages aria-live=polite></div><form id=question><label>Question<input name=message required maxlength=300 placeholder="Aaj kitna profit hua?"></label><button class=primary>Ask Copilot</button></form><br><button id=clearChat>Clear chat</button></section><small>Last 8 answers kept in this tab until reload. Check the date range shown with each answer.</small>'
  let area=document.getElementById('messages'),form=document.getElementById('question')
  function render(){
  area.innerHTML=transcript.map(([query,a])=>'<article style="margin-bottom:14px"><small>'+esc(query)+'</small><h2>'+esc(a.title)+'</h2><p>'+esc(a.source)+'</p>'+(a.rows.length?table(a.cols.map(esc).join('|'),a.rows.map(r=>r.map(esc))):'')+'</article>').join('')
  }
  render()
  clearChat.onclick=()=>{transcript=[];render()}
- for(let label of ['Sales today','Profit last 7 days','Top products 30 days','Low stock','Kitna udhaar baki hai?','₹5000 mein kya kharidu?','Expiry','Next week forecast']){
+ for(let label of ['Sales today','Profit last 7 days','Top products 30 days','Low stock','Kitna udhaar baki hai?','₹5000 mein kya kharidu?','Expiry','Next week forecast','Profit kaise badhega?','Sabse profitable product?','Kal ki sales?','Kya nahi bik raha?']){
  let btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>{form.message.value=label;form.requestSubmit()};prompts.append(btn)
  }
  form.onsubmit=async e=>{
@@ -223,6 +231,7 @@ function copilot(){
  if(btn.disabled||!q)return
  btn.disabled=true;btn.textContent='Checking records…'
  try{
+ if(transcript.length&&/^(aur |and )?(kal|yesterday|today|aaj|last month|pichle mahine|last 7 days)[? ]*$/i.test(q))q=transcript.at(-1)[0].replace(/last (7|30) days|pichle (7|30) din|today|yesterday|kal|aaj|last month|pichle mahine/gi,'')+' '+q
  let a=await fileAPI('ask',{message:q})
  if(!form.isConnected)return
  transcript.push([q,a]);transcript=transcript.slice(-8);render();describeLast(area);form.reset();area.lastElementChild.scrollIntoView({block:'nearest'})
@@ -233,7 +242,7 @@ function copilot(){
 function auditRows(rows){
  let eligible=rows.filter(r=>r.audit)
  if(!eligible.length)return '<p>ML comparison unlocks with 12 complete weeks (9 for a pool of 10+ eligible products) and sales in the training period. No accuracy claims yet.</p>'
- return '<details><summary>Advanced · Model comparison · '+eligible.length+' products</summary><p>First six values are average absolute errors in units across three validation weeks. Lower is better. The final columns compare predictions with the separate last week.</p>'+table('Product|Last week|3-week mean|Ridge|Extra trees|Random forest|Gradient boost|Predicted|Actual|Absolute error',eligible.map(r=>{
+ return '<p>Last test week · average miss '+(eligible.reduce((t,r)=>t+Math.abs(r.audit.actual-r.audit.predicted),0)/eligible.length).toFixed(1)+' units per product. Future sales may differ.</p><details><summary>Advanced · Model comparison · '+eligible.length+' products</summary><p>First six values are average absolute errors in units across three validation weeks. Lower is better. The final columns compare predictions with the separate last week.</p>'+table('Product|Last week|3-week mean|Ridge|Extra trees|Random forest|Gradient boost|Predicted|Actual|Absolute error',eligible.map(r=>{
  let a=r.audit;return [esc(r.name),...['Last week','3-week mean','Ridge','Extra trees','Random forest','Gradient boost'].map(k=>a.scores[k]??'—'),a.predicted,a.actual,Math.abs(a.actual-a.predicted)]
  }))+'</details>'
 }
@@ -246,13 +255,13 @@ async function inspectHistory(input){
  try{
  const data=await new Promise((ok,no)=>{let reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=no;reader.readAsDataURL(file)})
  const x=await fileAPI('benchmark',{data})
- out.innerHTML='<h2>File results · through '+esc(x.end)+'</h2><p>Estimates cover the next seven days after the final CSV date. Missing dates count as zero. Shop records have not changed.</p>'+table('Product|Agle 7 din ki bikri (estimate)',x.rows.map(r=>[esc(r.name),r.forecast===null?'More sales history needed':r.forecast+' units']))+'<details><summary>Forecast methods</summary>'+table('Product|Weeks|Method',x.rows.map(r=>[esc(r.name),r.weeks,esc(r.method)]))+'</details>'+auditRows(x.rows)
+ out.innerHTML='<h2>File results · through '+esc(x.end)+'</h2><p>Estimates cover the next seven days after the final CSV date. Missing dates count as zero. Shop records have not changed.</p>'+forecastView(x.rows)+'<details><summary>Forecast methods</summary>'+table('Product|Weeks|Method',x.rows.map(r=>[esc(r.name),r.weeks,esc(r.method)]))+'</details>'+auditRows(x.rows)
  }catch(e){out.textContent=e.message}
  input.value=''
 }
 
 function planner(){
- view.innerHTML='<h1>Purchase planner</h1><section><h2>Plan the next 7 days</h2><p>Forecasts start after 4 complete weeks with recorded sales. Four ML models compete with two baselines after 12 weeks, or 9 with 10+ eligible products. Earlier forecasts use simple rules. Unrecorded days count as zero sales.</p><form id=budgetForm><label>Available budget ₹<input required type=number step=.01 min=.01 name=budget></label><div class=grid><label>Goal<select name=mode><option value=shortage>Cover shortages</option><option value=margin>Maximise potential gross margin</option></select></label><label>Demand change % (scenario)<input name=change type=number min=-100 max=200 required value=0></label></div><small>Use a manual change to explore a festival or weather scenario. Only forecasted units are adjusted.</small><button class=primary>Calculate purchase list</button></form></section><section id=planOutput>Enter your budget to begin.</section><section><h2>Test a historical CSV</h2><p>Forecast separately from live billing. Use the header <code>date,product,units</code> with YYYY-MM-DD dates and daily units. Include zero sales on boundary dates. The last date must represent a finished day.</p><input type=file accept=".csv" onchange="inspectHistory(this)"><div id=historyResult></div></section>'
+ view.innerHTML='<h1>Purchase planner</h1><section><h2>Plan the next 7 days</h2><p>Forecasts start after 4 complete weeks with recorded sales. Four ML models compete with two baselines after 12 weeks, or 9 with 10+ eligible products. Earlier forecasts use simple rules. Unrecorded days count as zero sales.</p><form id=budgetForm><label>Available budget ₹<input required type=number step=.01 min=.01 name=budget></label><div class=grid><label>Goal<select name=mode><option value=shortage>Cover shortages</option><option value=margin>Maximise potential gross margin</option></select></label><label>Demand change % (scenario)<input name=change type=number min=-100 max=200 required value=0></label></div><small><button type=button onclick="budgetForm.change.value=15">Festival scenario +15%</button> <button type=button onclick="budgetForm.change.value=0">Reset</button> Example only. Set your own expected change. Only forecasted units are adjusted.</small><button class=primary>Calculate purchase list</button></form></section><section id=planOutput>Enter your budget to begin.</section><section><h2>Test a historical CSV</h2><p>Forecast separately from live billing. Use the header <code>date,product,units</code> with YYYY-MM-DD dates and daily units. Include zero sales on boundary dates. The last date must represent a finished day.</p><input type=file accept=".csv" onchange="inspectHistory(this)"><div id=historyResult></div></section>'
  budgetForm.onsubmit=async e=>{
  e.preventDefault()
  let budget=Math.round(budgetForm.budget.value*100)
@@ -276,7 +285,7 @@ function reports(){
  return {p,h,days,left}
  })
  let stale=rows.filter(r=>r.days>=30&&r.p.qty)
- view.innerHTML='<div class=row><h1>Stock health</h1><button onclick="window.print()">Print / PDF</button></div><section><h2>Expiry tracker</h2><p>One date per product. Create separate product names for different batches. Past-date items cannot be sold.</p>'+table('Product|Units|Expiry|Status|',rows.sort((a,b)=>(a.left??Infinity)-(b.left??Infinity)).map(({p,left})=>[esc(p.name),p.qty,'<input aria-label="Expiry date" id="exp'+p.id+'" type=date value="'+(p.expiry||'')+'">',left===null?'Unknown':left<0?'<mark>Expired</mark>':left<=30?'<mark>'+left+' days left</mark>':'Later','<button onclick="setDateFor('+p.id+')">Save</button>']))+'</section><section><h2>Potential dead stock · '+money(stale.reduce((s,r)=>s+r.p.qty*r.p.cost,0))+'</h2><p>Available units with no recorded sale for at least 30 tracked days.</p>'+table('Product|Days inactive|Stock value',stale.map(({p,days})=>[esc(p.name),days,money(p.qty*p.cost)]))+'</section><section><h2>Product sales · Rolling 30 days</h2>'+table('Product|Units sold|Revenue',rows.sort((a,b)=>(b.h?.value||0)-(a.h?.value||0)).map(({p,h})=>[esc(p.name),h?.n||0,money(h?.value||0)]))+'</section>'
+ view.innerHTML='<div class=row><h1>Stock health</h1><button onclick="window.print()">Print / PDF</button></div><section><h2>Expiry tracker</h2><p>Use + Batch in Inventory for another expiry date. Past-date items cannot be sold.</p>'+table('Product|Units|Expiry|Status|',rows.sort((a,b)=>(a.left??Infinity)-(b.left??Infinity)).map(({p,left})=>[esc(p.name),p.qty,'<input aria-label="Expiry date" id="exp'+p.id+'" type=date value="'+(p.expiry||'')+'">',left===null?'Unknown':left<0?'<mark>Expired</mark>':left<=30?'<mark>'+left+' days left</mark>':'Later','<button onclick="setDateFor('+p.id+')">Save</button>']))+'</section><section><h2>Potential dead stock · '+money(stale.reduce((s,r)=>s+r.p.qty*r.p.cost,0))+'</h2><p>Available units with no recorded sale for at least 30 tracked days.</p>'+table('Product|Days inactive|Stock value',stale.map(({p,days})=>[esc(p.name),days,money(p.qty*p.cost)]))+'</section><section><h2>Product sales · Rolling 30 days</h2>'+table('Product|Units sold|Revenue',rows.sort((a,b)=>(b.h?.value||0)-(a.h?.value||0)).map(({p,h})=>[esc(p.name),h?.n||0,money(h?.value||0)]))+'</section>'
 }
 function setDateFor(id){api('expiry',{id,expiry:document.getElementById('exp'+id).value},'Reports')}
 
@@ -334,7 +343,7 @@ if(page=='Files')toolsPage()
 if(page=='Planner'){planner();view.insertAdjacentHTML('beforeend','<section id=signals></section>');contextPanel()}
 if(page=='Copilot')copilot()
 if(page=='Overview'){
-let dates=Array.from({length:7},(_,i)=>{let d=new Date();d.setDate(d.getDate()+i-6);return d}),daily=dates.map(d=>A.filter(a=>new Date(a.stamp*1000).toDateString()==d.toDateString())),sum=(a,k)=>a.reduce((t,v)=>t+v[k],0),vals=daily.map(a=>sum(a,'total'))
+let dates=Array.from({length:7},(_,i)=>{let d=new Date();d.setDate(d.getDate()+i-6);return d}),daily=dates.map(d=>A.filter(a=>a.total&&new Date(a.stamp*1000).toDateString()==d.toDateString())),sum=(a,k)=>a.reduce((t,v)=>t+v[k],0),vals=daily.map(a=>sum(a,'total'))
 view.innerHTML='<div class=row><h1>Shop overview</h1><button class=primary onclick="show(\'Billing\')">+ New sale</button></div><div class=grid>'+[['Sales today',money(vals[6])],['Gross profit today',money(sum(daily[6],'profit'))],['Stock at cost',money(P.reduce((s,p)=>s+p.cost*p.qty,0))],['Low stock',L.length+' / '+P.length]].map(([k,v],i)=>'<article class="'+(i?'':'hero')+'"><small>'+k+'</small><b>'+v+'</b></article>').join('')+'</div><section><div class=row><h2>Trading activity</h2><div class=row><select aria-label="Metric" id=metric onchange="chart()"><option value=total>Sales</option><option value=profit>Gross profit</option></select><select aria-label="Period" id=period onchange="chart()"><option value=7>7 days</option><option value=30>30 days</option></select></div></div><div class=row><b id=chartTotal></b><span id=detail></span></div><div id=plot></div><div id=ends class=row></div><small>Includes credit sales. Orange indicates a loss. Select a bar for details.</small></section><section><div class=row><h2>Stock to review</h2><button onclick="show(\'Inventory\')">Manage inventory →</button></div>'+(L.length?table('Product|Units left|Alert at',L.map(p=>[esc(p.name),p.qty,p.minimum])):P.length?'All items above alert levels.':'Add your first product in Inventory.')+'</section>';chart()
 }
 if(['Purchases','Khata'].includes(page))ledger(page)
@@ -343,17 +352,17 @@ view.innerHTML='<h1>Inventory</h1><section><h2>Add product</h2><form id=addform>
 addform.onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));for(let k of ['cost','price'])d[k]=Math.round(d[k]*100);api('add',{...d,qty:+d.qty,minimum:+d.minimum},page)};filterInventory()
 }
 if(page=='Billing'){
-view.innerHTML='<h1>New sale</h1><section><form id=typed><label>Barcode<input id=scanInput required placeholder="Enter code and press Enter"></label></form>'+scanBox('sale')+'<form id=bill><select required name=product><option value="">Choose a product</option>'+P.filter(p=>p.qty).map(p=>'<option value='+p.id+'>'+esc(p.name)+' · '+money(p.price)+' · '+p.qty+' left</option>').join('')+'</select><label>Units<input required name=units type=number min=1 value=1></label><button>Add to bill</button></form><br><label>Payment<select id=credit><option value="">Paid in full</option><optgroup label="Udhaar · customer">'+options('customer')+'</optgroup></select></label><small>Add customers in Khata to record credit sales.</small></section><section id=basket></section>'
-typed.onsubmit=e=>{e.preventDefault();acceptCode('sale',scanInput.value)};bill.onsubmit=e=>{e.preventDefault();let k=bill.product.value,n=(cart[k]||0)+Number(bill.units.value);if(n>item(k).qty)return warn('Not enough stock');cart[k]=n;draw()};draw()
+view.innerHTML='<h1>New sale</h1><section><form id=typed><label>Barcode<input id=scanInput required placeholder="Enter code and press Enter"></label></form>'+scanBox('sale')+'<form id=bill><select required name=product><option value="">Choose a product</option>'+P.filter(p=>p.qty&&!expired(p)).map(p=>'<option value='+p.id+'>'+esc(p.name)+' · '+money(p.price)+' · '+p.qty+' left</option>').join('')+'</select><label>Units<input required name=units type=number min=1 value=1></label><button>Add to bill</button></form><br><label>Payment<select id=credit><option value="">Paid in full</option><optgroup label="Udhaar · customer">'+options('customer')+'</optgroup></select></label><small>Select a customer for partial payment or udhaar.</small>'+paymentBox()+'</section><section id=basket></section>'
+for(let el of [credit,cut,taxRate,advance])el.oninput=draw;typed.onsubmit=e=>{e.preventDefault();acceptCode('sale',scanInput.value)};bill.onsubmit=e=>{e.preventDefault();let k=bill.product.value,n=(cart[k]||0)+Number(bill.units.value);if(n>item(k).qty)return warn('Not enough stock');cart[k]=n;draw()};draw()
 }
-if(page=='Receipts')view.innerHTML='<h1>Receipts</h1>'+(A.map(a=>'<section><div class=row><h2>'+esc(S.shop)+' · #'+a.id+' · '+saleType(a)+'</h2>'+new Date(a.stamp*1000).toLocaleString('en-IN')+'</div>'+table('Item|Units|Amount',JSON.parse(a.lines).map(([n,v,p])=>[esc(n),v,money(p*v)]))+'<b>Total '+money(a.total)+'</b>'+receiptDetail(a)+'<br><button onclick="printReceipt(this)">Print receipt</button></section>').join('')||'No sales yet.')
+if(page=='Receipts')view.innerHTML='<h1>Receipts</h1>'+(A.map(a=>'<section><div class=row><h2>'+esc(S.shop)+' · #'+a.id+' · '+saleType(a)+'</h2>'+new Date(a.stamp*1000).toLocaleString('en-IN')+'</div>'+table('Item|Units|Amount',JSON.parse(a.lines).map(([n,v,p])=>[esc(n),v,money(p*v)]))+'<b>Total '+money(a.total)+'</b>'+receiptDetail(a)+actions(a)+'<br><button onclick="printReceipt(this)">Print receipt</button></section>').join('')||'No sales yet.')
 if(S.role==='Accountant'){
  if(page==='Overview')view.querySelectorAll('button.primary,section button:not(#plot button)').forEach(x=>x.hidden=true)
  if(page==='Reports')view.querySelectorAll('td button,input[type=date]').forEach(x=>x.disabled=true)
  if(page==='Khata')document.getElementById('personForm').closest('section').remove()
  if(page==='Files')view.querySelectorAll('section:not(:first-of-type)').forEach(x=>x.remove())
 }
-
+tools11(page)
 }
 function theme(mode){
  document.documentElement.dataset.mode=mode
@@ -365,7 +374,7 @@ function chart(){
  let n=+period.value,k=metric.value,days=[]
  for(let i=n-1;i>=0;i--){
   let d=new Date();d.setDate(d.getDate()-i)
-  let a=S.sales.filter(s=>new Date(s.stamp*1000).toDateString()===d.toDateString())
+  let a=S.sales.filter(s=>s.total&&new Date(s.stamp*1000).toDateString()===d.toDateString())
   days.push({date:d.toLocaleDateString('en-IN',{day:'numeric',month:'short'}),v:a.reduce((t,r)=>t+r[k],0),count:a.length})
  }
  let m=Math.max(1,...days.map(d=>Math.abs(d.v)))
@@ -380,7 +389,7 @@ function filterInventory(){
  (statusFilter.value==='all'||statusFilter.value===(p.qty===0?'out':p.qty<=p.minimum?'low':'ok')))
  if(order.value==='qty')rows.sort((a,b)=>a.qty-b.qty)
  if(order.value==='value')rows.sort((a,b)=>b.qty*b.cost-a.qty*a.cost)
- products.innerHTML='<p>'+rows.length+' of '+S.items.length+' products</p>'+table('Product|Barcode|Cost|Price|Units|Action',rows.map(p=>[esc(p.name),'<button onclick="editCode('+p.id+')">'+esc(p.barcode||'Link code')+'</button>',money(p.cost),money(p.price),p.qty<=p.minimum?'<mark>'+p.qty+' low</mark>':p.qty,'<button onclick="restock('+p.id+')">Restock</button>']))
+ products.innerHTML='<p>'+rows.length+' of '+S.items.length+' products</p>'+table('Product|Barcode|Cost|Price|Units|Action',rows.map(p=>[esc(p.name),'<button onclick="editCode('+p.id+')">'+esc(p.barcode||'Link code')+'</button>',money(p.cost),money(p.price),expired(p)?'<mark>'+p.qty+' expired</mark>':p.qty<=p.minimum?'<mark>'+p.qty+' low</mark>':p.qty,'<button onclick="restock('+p.id+')">Restock</button> <button onclick="modify('+p.id+',&quot;edit&quot;)">Edit</button> <button onclick="modify('+p.id+',&quot;batch&quot;)">+ Batch</button>'+(S.role==='Owner'&&!p.qty?'<button onclick="modify('+p.id+',&quot;delete&quot;)">Delete</button>':'')]))
 }
 function editCode(id){
  let barcode=prompt('Product barcode (blank to unlink)',item(id).barcode||'')
@@ -394,8 +403,8 @@ function acceptCode(mode,code){
  if(mode==='add'){addform.elements.barcode.value=code;return}
  if(mode==='search'){lookup.value=code;statusFilter.value='all';filterInventory();return}
  let product=S.items.find(p=>p.barcode&&p.barcode===code)
- if(!product)return warn('Barcode not linked. Open Inventory to link it.')
- if(!product.qty)return warn('Out of stock')
+ if(!product)return warn('Unknown barcode. Link this code in Inventory first.')
+ if(expired(product))return warn('Expired batch. Sale blocked.');if(!product.qty)return warn('Out of stock')
  bill.elements.product.value=product.id
  bill.elements.units.value=1
  bill.requestSubmit()
@@ -432,7 +441,7 @@ const options=k=>people(k).map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</opt
 function checkout(){
  if(syncing)return warn('Wait for sync to finish')
  let person=+document.getElementById('credit').value
- let d={cart:{...cart},ref,person:person||null,identity:S.identity,prices:Object.fromEntries(Object.keys(cart).map(id=>[id,item(id).price]))}
+ let t=totals();let d={method:tender.value,gst:t.gst,discount:t.discount,advance:t.paid,cart:{...cart},ref,person:person||null,identity:S.identity,prices:Object.fromEntries(Object.keys(cart).map(id=>[id,item(id).price]))}
  if(!navigator.onLine)return savePending(d)
  api('sale',d,'Receipts')
 }
@@ -449,20 +458,188 @@ function ledger(page){
  '<section><h2>Accounts</h2>'+table('Name|Phone|'+(buy?'Purchased':'Due'),who.map(c=>[esc(c.name),esc(c.phone)||'—',money(balance(c.id))]))+'</section>'+
  '<section><h2>History</h2>'+table('Date|Account|Details|Amount',rows.map(e=>[new Date(e.stamp*1000).toLocaleString('en-IN'),esc(who.find(c=>c.id===e.person).name),buy?esc(e.product)+' × '+e.units:e.kind,money(e.amount)]))+'</section>'
  personForm.onsubmit=e=>{e.preventDefault();api('contact',{kind,...Object.fromEntries(new FormData(e.target))},page)}
- let f=document.getElementById('entryForm'),key=crypto.randomUUID()
- if(f)f.onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(f));for(let k in d)d[k]=Math.round(+d[k]*(['amount','cost'].includes(k)?100:1));api(buy?'purchase':'payment',{...d,ref:key},page)}
+
 }
 
 function receiptDetail(a){
  const b=a.settlement
- if(!b)return ''
+ if(!b||!a.total)return ''
  return '<p><strong>'+(b.due?(b.paid?'Partially paid':'Unpaid'):'Paid in full')+'</strong> · Received '+money(b.paid)+' · Due '+money(b.due)+'</p>'+b.dates.map(([ts,n])=>'<p>'+new Date(ts*1000).toLocaleString('en-IN')+' · '+money(n)+'</p>').join('')+'<small>Khata payments apply to the oldest unpaid bill first.</small>'
 }
 function saleType(a){
- if(a.settlement)return esc(a.settlement.customer)+' · Credit sale'
+ if(!a.total)return 'Cancelled';if(a.settlement)return esc(a.settlement.customer)+' · Credit sale'
  let e=S.entries.find(e=>e.kind==='Credit sale'&&e.ref===a.ref)
  return e?'Udhaar · '+esc(S.contacts.find(c=>c.id===e.person).name):'Paid'
 }
-function draw(){let total=0;basket.innerHTML=table('Item|Units|Subtotal|',Object.entries(cart).map(([k,n])=>{let p=item(k);total+=p.price*n;return [esc(p.name),n,money(p.price*n),'<button onclick="delete cart['+k+'];draw()">Remove</button>']}))+'<br><div class=row><b>'+money(total)+'</b><button class=primary '+(total?'':'disabled')+' onclick="checkout()">Record sale</button></div>'}
+const by=id=>document.getElementById(id),rs=v=>Math.round(Number(v)*100),uid=()=>crypto.randomUUID()
+const iso=t=>new Date(t+19800000).toISOString().slice(0,10),todayIN=()=>iso(Date.now())
+const expired=p=>p.expiry&&p.expiry<todayIN()
+const events=kind=>(S.journal||[]).filter(e=>e.kind===kind)
+function amountField(id,label,value='0'){
+ return '<label>'+label+'<input type=number min=0 step=.01 required id='+id+' value="'+value+'"></label>'
+}
+function paymentBox(){
+ return '<div class=grid><label>Payment mode<select id=tender><option>Cash</option><option>UPI</option><option>Card</option></select></label>'+amountField('cut','Discount ₹')+amountField('taxRate','GST % added after discount')+'<div id=partBox hidden>'+amountField('advance','Received now ₹')+'</div></div><small>Use 0 for tax-inclusive prices. This is a sales receipt.</small>'
+}
+function totals(){
+ let gross=Object.entries(cart).reduce((t,[id,n])=>t+n*item(id).price,0),discount=rs(cut.value),gst=rs(taxRate.value)
+ let tax=Math.round((gross-discount)*gst/10000),total=gross-discount+tax,paid=credit.value?rs(advance.value):total
+ return {gross,discount,gst,tax,total,paid}
+}
+function draw(){
+ partBox.hidden=!credit.value
+ let {gross,discount,gst,tax,total,paid}=totals()
+ basket.innerHTML=table('Item|Units|Subtotal|',Object.entries(cart).map(([k,n])=>[esc(item(k).name),n,money(item(k).price*n),'<button onclick="delete cart['+k+'];draw()">Remove</button>']))+'<p>Subtotal '+money(gross)+' · Discount '+money(discount)+' · GST '+money(tax)+'</p><div class=row><b>Total '+money(total)+'</b><span>Due '+money(total-paid)+'</span><button class=primary '+(total>0&&paid>=0&&paid<=total&&gst<=4000&&[cut,taxRate,advance].every(x=>x.validity.valid)?'':'disabled')+' onclick="checkout()">Record sale</button></div>'
+}
+function modify(id,mode){
+ let p=item(id),d=document.createElement('dialog')
+ if(mode==='delete'){if(confirm('Remove this empty product?'))api(mode,{id,ref:uid()},'Inventory');return}
+ d.innerHTML='<form><h2>'+esc(p.name)+'</h2>'+(mode==='batch'?'<label>Batch number<input name=batch required></label>'+amountField('batchCost','Unit cost ₹',p.cost/100)+'<label>Opening units<input type=number name=qty min=0 required></label><small>This batch gets its own stock row. Enter zero if buying through Purchases.</small>':amountField('newPrice','Selling price ₹',p.price/100)+'<label>Low stock at<input type=number min=0 required name=minimum value='+p.minimum+'></label>')+'<label>Expiry<input name=expiry type=date '+(mode==='batch'?'required':'value="'+(p.expiry||'')+'"')+'></label><button class=primary>Save</button><button type=button onclick="this.closest(\'dialog\').close()">Cancel</button></form>'
+ document.body.append(d);d.onclose=()=>d.remove();d.showModal()
+ d.querySelector('form').onsubmit=e=>{e.preventDefault();let r=Object.fromEntries(new FormData(e.target));api(mode,{...r,id,ref:uid(),qty:+r.qty,minimum:+r.minimum,cost:rs(by('batchCost')?.value),price:rs(by('newPrice')?.value)},'Inventory');d.close()}
+}
+function actions(a){
+ let m=a.info,ret=events('refund').filter(e=>e.data.bill===a.id)
+ let text=m?'<p>Discount '+money(m.discount)+' · GST '+m.gst/100+'% '+money(m.tax)+' · '+esc(m.method)+' at checkout '+money(m.paid)+'</p>':''
+ text+=ret.map(e=>'<p>Returned '+esc(e.data.items.map(([name,n])=>name+' × '+n).join(', '))+' · '+money(e.data.amount)+'</p>').join('')
+ if(!a.total)return text+'<strong>Cancelled / returned</strong>'
+ text+=' <button onclick="shareBill('+a.id+')">WhatsApp</button> '
+ if(m&&S.role==='Owner'&&!a.settlement?.paid){
+ text+='<button onclick="reverseBill('+a.id+')">Cancel bill</button>'
+ if(!m.tax&&!m.discount)JSON.parse(a.lines).forEach(([n],i)=>text+=' <button onclick="reverseBill('+a.id+','+i+')">Return '+esc(n)+'</button>')
+ }
+ return text
+}
+function reverseBill(id,line){
+ let a=S.sales.find(b=>b.id===id),units=line==null?0:Number(prompt('Units returned'))
+ if(line!=null&&!units)return
+ if(confirm('Restore returned stock and adjust the original sale? Handle any cash or digital refund separately.'))api('refund',{ref:uid(),id,line,units,expected:a.total},'Receipts')
+}
+function shareBill(id){
+ let a=S.sales.find(b=>b.id===id)
+ let msg=[S.shop+' · Receipt #'+id,new Date(a.stamp*1000).toLocaleString('en-IN'),...JSON.parse(a.lines).map(([n,v,p])=>n+' × '+v+' = '+money(v*p)),a.info?'Discount '+money(a.info.discount)+' · GST '+money(a.info.tax):'', 'Total '+money(a.total),'Due '+money(a.settlement?.due||0)]
+ window.open('https://wa.me/?text='+encodeURIComponent(msg.join('\n')),'_blank','noopener,noreferrer')
+}
+function accountsUI(buy){
+ let f=by('entryForm')
+ if(!f)return
+ let who=f.elements.person
+ f.insertAdjacentHTML('beforeend','<p id=quote aria-live=polite></p>')
+ if(buy)f.querySelector('button').insertAdjacentHTML('beforebegin','<label>Invoice number<input name=invoiceNo maxlength=60></label><label>Paid now ₹ (blank = fully paid)<input name=paid type=number min=0 step=.01></label>')
+ f.oninput=()=>{
+ let sum=buy?rs(f.elements.cost.value)*f.elements.units.value:balance(+who.value),paid=buy?(f.elements.paid.value?rs(f.elements.paid.value):sum):rs(f.elements.amount.value)
+ quote.textContent=(buy?'Invoice ':'Current due ')+money(sum)+' · Balance '+money(sum-paid)
+ }
+ f.oninput()
+ let key=uid()
+ f.onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(f));d.person=+d.person;d.ref=key
+ if(buy){d.product=+d.product;d.units=+d.units;d.cost=rs(d.cost);d.paid=d.paid?rs(d.paid):d.cost*d.units}else d.amount=rs(d.amount)
+ api(buy?'purchase':'payment',d,activePage)}
+ let section=document.createElement('section');view.append(section)
+ if(buy){
+ let list=people('supplier').map(c=>[c,events('purchase').concat(events('supplierPay')).filter(e=>e.data.person===c.id).reduce((t,e)=>t+(e.data.total||0)-e.data.paid,0)])
+ section.innerHTML='<h2>Supplier dues</h2><small>Only purchases recorded with payment details count here.</small>'+table('Supplier|Pending|',list.map(([c,n])=>[esc(c.name),money(n),n?'<button onclick="supplierPay('+c.id+')">Pay</button>':'—']))+'<h2>Invoice history</h2>'+table('Supplier|Invoice|Total|Paid then',events('purchase').map(({data:r})=>[esc(people('supplier').find(c=>c.id===r.person)?.name),esc(r.invoice||'—'),money(r.total),money(r.paid)]))
+ let costs=new Map()
+ for(let r of S.entries.filter(e=>e.kind==='Purchase')){let k=JSON.stringify([r.product,r.person]);if(!costs.has(k))costs.set(k,[r.product,r.person,r.amount/r.units])}
+ section.innerHTML+='<h2>Compare last purchase prices</h2>'+table('Product|Supplier|Per unit',[...costs.values()].sort((a,b)=>a[0].localeCompare(b[0])||a[2]-b[2]).map(([p,id,n])=>[esc(p),esc(people('supplier').find(c=>c.id===id)?.name),money(n)]))
+ }else{
+ section.innerHTML='<h2>Customer statement</h2><div id=statement></div>'
+ who.onchange=()=>{let id=+who.value,c=people('customer').find(x=>x.id===id)
+ statement.innerHTML=c?'<h3>'+esc(c.name)+' · Due '+money(balance(id))+'</h3>'+table('Date|Entry|Amount',S.entries.filter(e=>e.person===id).map(e=>[new Date(e.stamp*1000).toLocaleString('en-IN'),esc(e.kind),money(Math.abs(e.amount))]))+'<button onclick="printReceipt(this)">Print / Save PDF</button> <button id=remind>WhatsApp reminder</button>':''
+ if(c)by('remind').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent('Namaste '+c.name+', '+S.shop+' mein '+money(balance(id))+' baaki hain. Kripya apna khata check karein.'),'_blank','noopener,noreferrer')}
+ }
+}
+function supplierPay(person){
+ let paid=rs(prompt('Amount paid ₹'));if(paid>0)api('supplierPay',{person,paid,ref:uid()},'Purchases')
+}
+function reportUI(home){
+ const section=document.createElement('section')
+ view.querySelector('section').after(section)
+ section.innerHTML='<div class=row><h2>Business summary</h2><button onclick="printReceipt(this)">Print / PDF</button></div><div class=grid><label>From<input id=since type=date value="'+iso(Date.now()-6*86400000)+'"></label><label>To<input id=until type=date value="'+todayIN()+'"></label></div><div id=figures></div>'
+ function calculate(){
+ let a=since.value,b=until.value
+ if(!a||!b||a>b){figures.textContent='Check dates';return}
+ const within=r=>iso(r.stamp*1000)>=a&&iso(r.stamp*1000)<=b
+ let sales=S.sales.filter(r=>r.total&&within(r)),expenses=events('expense').filter(within)
+ let sums={Cash:0,UPI:0,Card:0,Unspecified:0,Udhaar:0},profit=0,out=0,products=new Map(),tax=0
+ for(let s of sales){
+ let m=s.info,paid=m?.paid??(s.settlement?0:s.total)
+ sums[m?.method||'Unspecified']+=paid;sums.Udhaar+=s.total-paid
+ profit+=s.profit;tax+=m?.tax||0
+ if(s.costs){
+ let base=0,last=0
+ JSON.parse(s.lines).forEach(([name,n,p],i)=>{base+=n*p;let share=Math.floor(base*m.discount/(s.total-m.tax+m.discount));products.set(name,(products.get(name)||0)+n*(p-s.costs[i])-share+last);last=share})
+ }
+ }
+ expenses.forEach(e=>out+=e.data.amount)
+ let bad=S.items.filter(p=>expired(p)&&p.qty),low=S.items.filter(p=>!expired(p)&&p.qty<=p.minimum)
+ let cards=[['Billed',sales.reduce((t,s)=>t+s.total,0)],['GST',tax],['Gross profit',profit],['Expenses',out],['Net after recorded expenses',profit-out]]
+ figures.innerHTML='<div class=grid>'+cards.map(([k,n])=>'<article><small>'+k+'</small><b>'+money(n)+'</b></article>').join('')+'</div><h3>At checkout · excludes later collections</h3>'+table('Mode|Amount',Object.entries(sums).map(([k,n])=>[k,money(n)]))+'<p>Later Khata collections in period · '+money(-S.entries.filter(e=>e.kind==='Received'&&within(e)).reduce((t,e)=>t+e.amount,0))+'</p><h3>Stock today</h3><p>'+bad.length+' expired · cost at risk '+money(bad.reduce((t,p)=>t+p.cost*p.qty,0))+' · '+esc(bad.map(p=>p.name).join(', '))+'</p><p>'+esc(low.length?'Review for reorder · '+low.map(p=>p.name).join(', '):'No other items at or below minimum.')+'</p>'
+ if(!home)figures.innerHTML+='<h3>Gross profit by product</h3><small>Only sales with saved cost snapshots. Returns adjust the original sale date.</small>'+table('Product|Profit',[...products].sort((x,y)=>y[1]-x[1]).map(([k,n])=>[esc(k),money(n)]))+'<h3>Expenses</h3>'+table('Date|Expense|Amount',expenses.map(e=>[iso(e.stamp*1000),esc(e.data.label),money(e.data.amount)]))
+ }
+ since.onchange=until.onchange=calculate;calculate()
+ if(!home&&S.role!=='Accountant'){
+ let f=document.createElement('form');f.innerHTML='<label>Expense description<input name=label required maxlength=80></label>'+amountField('spent','Amount ₹','')+'<button>Add expense today</button>';section.append(f)
+ let ref=uid();f.onsubmit=e=>{e.preventDefault();api('expense',{label:f.elements.label.value,amount:rs(spent.value),ref},'Reports')}
+ }
+}
+function forecastView(rows){
+ const max=Math.max(1,...rows.map(r=>r.forecast||0))
+ return '<p>7-day estimates from the file compared with shop stock today. No order placed.</p>'+table('Product|Expected sales|Stock|Review',rows.map(r=>{
+ let p=S.items.find(x=>x.name.toLowerCase()===r.name.toLowerCase()),n=r.forecast
+ return [esc(r.name),n==null?'Need more data':n+' units <meter min=0 max='+max+' value='+n+'></meter>',p?p.qty:'—',!p?'No match':expired(p)?'Expired · check fresh stock':n==null?'—':n>p.qty?'Short by '+(n-p.qty):'Enough for estimate']
+ }))
+}
+function assist(){
+ let f=by('question'),Speech=window.SpeechRecognition||window.webkitSpeechRecognition
+ if(Speech){
+ let b=document.createElement('button');b.type='button';b.textContent='Speak · Hindi / English';f.append(b)
+ b.onclick=()=>{if(!confirm('Your browser may send audio for speech recognition. Continue?'))return
+ let rec=new Speech();rec.lang=localStorage.shopHindi==='yes'?'hi-IN':'en-IN';rec.onresult=e=>f.message.value=e.results[0][0].transcript;rec.onerror=()=>warn('Could not hear that. Type your question.');rec.start()}
+ }
+}
+function tools11(page){
+ let hi=localStorage.shopHindi==='yes'
+ let words={Overview:'सारांश',Inventory:'स्टॉक',Billing:'बिलिंग',Purchases:'खरीद',Khata:'खाता',Receipts:'रसीदें',Reports:'रिपोर्ट',Files:'फ़ाइलें',Planner:'खरीद योजना',Copilot:'सहायक',Evaluation:'तकनीकी जाँच',Sync:'सिंक',Team:'टीम'}
+ let lang=document.createElement('button');lang.textContent=hi?'English':'हिन्दी';lang.onclick=()=>{localStorage.shopHindi=hi?'no':'yes';show(page)}
+ let nav=root.querySelector('nav')
+ nav.querySelectorAll('button').forEach(b=>{if(hi)b.textContent=words[b.textContent]||b.textContent;else if(b.textContent==='Evaluation')b.textContent='Advanced'})
+ nav.append(lang)
+ if(page==='Reports'||page==='Overview')reportUI(page==='Overview')
+ if(page==='Overview'){
+ let now=Date.now(),compare=[1,7,30].map(n=>{
+ let after=iso(now-(n-1)*86400000),before=iso(now-(2*n-1)*86400000)
+ let total=0,prev=0
+ for(let a of S.sales){let day=iso(a.stamp*1000);if(day>=after)total+=a.total;else if(day>=before)prev+=a.total}
+ return [n===1?'Today':n+' days',money(total),money(prev),money(total-prev)]
+ })
+ view.querySelector('section').insertAdjacentHTML('afterend','<section><h2>Sales comparison</h2>'+table('Period|Billed|Prior period|Change',compare)+'<small>Rolling windows including today. Today is still in progress.</small><p><button onclick="show(&quot;Copilot&quot;)">Ask for profit tips</button></p></section>')
+ }
+ if(page==='Khata'){
+ const list=S.entries.filter(e=>e.kind==='Received')
+ view.insertAdjacentHTML('beforeend',list.map(e=>'<section><h2>Payment receipt #'+e.id+'</h2>'+esc(S.shop)+' · '+esc(S.contacts.find(c=>c.id===e.person)?.name)+' · '+new Date(e.stamp*1000).toLocaleString('en-IN')+'<h3>Received '+money(-e.amount)+'</h3><button onclick="printReceipt(this)">Print / Save PDF</button></section>').join(''))
+ }
+ if(page==='Purchases'||page==='Khata')accountsUI(page==='Purchases')
+ if(page==='Copilot')assist()
+ if(page==='Files'&&S.role==='Owner'){
+ view.insertAdjacentHTML('beforeend','<section><h2>Encrypted shop backup</h2><p>Save shop records for offline recovery with restore.py. Staff logins and sessions are excluded. Keep the password separately.</p><form id=archiveForm><label>New backup password<input required minlength=12 maxlength=256 type=password autocomplete=new-password></label><button>Download encrypted backup</button></form></section>')
+ archiveForm.onsubmit=async e=>{e.preventDefault();try{await fileAPI('backup',{password:e.target.elements[0].value});e.target.reset()}catch(x){warn(x.message)}}
+ }
+ if(page==='Team')view.insertAdjacentHTML('beforeend','<section><h2>Recent activity</h2>'+table('Time|By|Event',S.journal.slice(0,60).map(e=>[new Date(e.stamp*1000).toLocaleString('en-IN'),esc(S.staff.find(x=>x.member===e.actor)?.login||'Owner'),esc(e.kind)]))+'</section>')
+ if(page==='Sync'){
+ for(let r of pending()){
+ let el=document.createElement('p')
+ el.textContent='Pending · '+(r.method||'Unspecified')+' · Discount '+money(r.discount||0)+' · GST '+(r.gst||0)/100+'% · '+(r.person?'Received '+money(r.advance||0):'Paid')
+ by('queued').append(el)
+ }
+ view.insertAdjacentHTML('beforeend','<section><h2>Password recovery</h2><p>Save one recovery code privately. It expires after 90 days. A new code replaces the old one.</p><form id=safeForm><input type=password autocomplete=current-password required placeholder="Current password"><button>Generate recovery code</button></form><output id=safeCode></output></section>')
+ safeForm.onsubmit=async e=>{e.preventDefault();try{let r=await fileAPI('recovery',{password:e.target.elements[0].value});e.target.reset();safeCode.textContent=r.code}catch(x){warn(x.message)}}
+ }
+ if(hi){
+ let tr={'Add product':'सामान जोड़ें','Record sale':'बिल दर्ज करें','Add to bill':'बिल में जोड़ें','New sale':'नया बिल','Shop overview':'दुकान का सारांश','Sales today':'आज की बिक्री','Gross profit today':'आज का सकल लाभ','Low stock':'कम स्टॉक','Save purchase':'खरीद दर्ज करें','Record payment':'भुगतान दर्ज करें','Ask Copilot':'सवाल पूछें','Print receipt':'रसीद प्रिंट करें','Purchase planner':'खरीद योजना','Business summary':'कारोबार का सारांश','Expenses':'खर्च','Outstanding customer credit':'कुल बकाया','Paid in full':'पूरा भुगतान','Stock health':'स्टॉक की स्थिति',...words}
+ view.querySelectorAll('h1,h2,small,button,option,th').forEach(el=>{if(!el.children.length&&Object.hasOwn(tr,el.textContent))el.textContent=tr[el.textContent]})
+ }
+}
+
 api()
 </script></html>

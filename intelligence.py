@@ -151,12 +151,12 @@ def ask(q,u,d):
     vec,M,labels=index()
     matches=(M@vec.transform([text]).T).toarray().ravel()
     intent=labels[matches.argmax()] if matches.max()>=.29 else ''
-    if re.search(r'last month|pichle mahine|yesterday|tomorrow|\bkal\b|delete|remove|update|cancel',text):intent=''
+    if re.search(r'tomorrow|delete|remove|update|cancel',text):intent=''
     days=30 if re.search(r'\b30\b',text) else 7 if re.search(r'\b7\b|last week|pichle hafte',text) else 1
     def answer(title,source,cols=(),rows=()):
         return dict(title=title,source=source,cols=cols,rows=rows)
     def rupees(x):return f'₹{x/100:,.2f}'
-    if re.search(r'last month|pichle mahine|yesterday|tomorrow|\bkal\b|delete|remove|update|cancel',text):
+    if re.search(r'tomorrow|delete|remove|update|cancel',text):
         return answer('I could not match that question.','Try a read-only question for today or the last 7 days.')
     def named(rows):
         hits=[]
@@ -166,7 +166,7 @@ def ask(q,u,d):
         if hits:return hits
         words=set(re.findall(r'\w+',text))
         return [r for r in rows if r['name'].lower().split()[0] in words]
-    if re.search(r'paise|udhaa?r|khata|due|owe|balance|bak[ie]|उधार',text):
+    if re.search(r'paise|payment|paid|diya|udhaa?r|khata|due|owe|balance|bak[ie]|उधार',text):
         people=named(list(q("SELECT id,name FROM contacts WHERE u=? AND kind='customer'",(u,))))
         if len(people)>1:return answer('Kaunsa customer?', 'Poora naam likhein.',['Customer'],[[r['name']] for r in people])
         if people:
@@ -188,11 +188,38 @@ def ask(q,u,d):
     if advice:intent='profit'
     if re.search(r'sabse (zyada|jyada|zada)|best sell|top product',text):intent='best'
     if (advice or intent=='best') and days==1 and not re.search(r'today|aaj|आज|\b1\b',text):days=7
-    if intent in ('sales','profit','best'):
-        start=date.today()-timedelta(days=days-1)
+    ranking=bool(re.search(r'profitable|sabse.*(munafa|profit)|profit by product',text))
+    if ranking:intent='profit';days=30 if days==1 and not re.search('today|aaj',text) else days
+    if re.search(r'unsold|dead stock|nahi bik|nahin bik|slow moving',text):
         import time
-        bills=list(q('SELECT * FROM sales WHERE u=? AND stamp>=?',(u,int(time.mktime(start.timetuple())))))
-        src=f'{start} to {date.today()} · {len(bills)} receipts · credit sales included'
+        sold=set()
+        for b in q('SELECT lines FROM sales WHERE u=? AND stamp>=?',(u,int(time.time())-30*86400)):
+            sold.update(r[0] for r in json.loads(b[0]))
+        rows=[[r['name'],r['qty']] for r in q('SELECT * FROM items WHERE u=? AND qty>0',(u,)) if r['name'] not in sold]
+        return answer(str(len(rows))+' items with no recorded sale','Last 30 days · includes new stock',['Product','Stock'],rows)
+    if not ranking and re.search(r'profit|munafa|मुनाफा',text):intent='profit'
+    elif intent!='best' and re.search(r'\bsales?\b|bikri|बिक्री',text):intent='sales'
+    if intent in ('sales','profit','best'):
+        import time
+        end=date.today()
+        start=end-timedelta(days=days-1)
+        if re.search(r'last month|pichle mahine|pichhle mahine',text):
+            end=end.replace(day=1)-timedelta(days=1)
+            start=end.replace(day=1)
+        elif re.search(r'yesterday|\bkal\b|कल',text):start=end=end-timedelta(days=1)
+        stamp=lambda day:int(time.mktime(day.timetuple()))
+        bills=list(q('SELECT * FROM sales WHERE u=? AND total>0 AND stamp>=? AND stamp<?',(u,stamp(start),stamp(end+timedelta(days=1)))))
+        src=f'{start} to {end} · {len(bills)} receipts · credit sales included'
+        if ranking:
+            from retail import margins
+            rows=margins(q,u,bills)
+            return answer('Product profit' if rows else 'No cost snapshots for these bills',src+' · Bills with saved costs only',['Product','Gross profit'],[[k,rupees(v)] for k,v in rows])
+        if re.search('compare|comparison|badhi|badha hai|growth|tulna',text) and intent=='sales':
+            earlier=start-timedelta(days=(end-start).days+1)
+            if start.day==1 and end.month!=date.today().month:earlier=(start-timedelta(days=1)).replace(day=1)
+            previous=q('SELECT coalesce(sum(total),0) FROM sales WHERE u=? AND stamp>=? AND stamp<?',(u,stamp(earlier),stamp(start))).fetchone()[0]
+            total=sum(b['total'] for b in bills)
+            return answer('Sales '+rupees(total)+' · change '+rupees(total-previous),src+' · Compared with '+str(earlier)+' to '+str(start-timedelta(days=1))+' · '+rupees(previous))
         if advice:
             margin_rows=[]
             for r in q('SELECT * FROM items WHERE u=?',(u,)):
