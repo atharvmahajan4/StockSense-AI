@@ -9,9 +9,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from collections import defaultdict, deque
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-cloud=os.getenv('STOCKSENSE_CLOUD')=='1'
+demo=os.getenv("STOCKSENSE_DEMO")=="1" and not storage.url
+cloud=demo or os.getenv('STOCKSENSE_CLOUD')=='1'
 domain=os.getenv('STOCKSENSE_HOST') or os.getenv('RENDER_EXTERNAL_HOSTNAME')
-if cloud and (not storage.url or not domain):raise RuntimeError('Cloud mode requires PostgreSQL and a host')
+if cloud and ((not storage.url and not demo) or not domain):raise RuntimeError('Cloud mode requires PostgreSQL and a host')
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=['localhost','127.0.0.1','testserver']+([domain] if domain else []))
 attempts=defaultdict(deque)
@@ -41,7 +42,7 @@ async def limits(request,call_next):
     r.headers['Referrer-Policy']='strict-origin-when-cross-origin'
     return r
 
-db=Path(__file__).with_name('stock.sqlite')
+db=Path("/tmp/stock.sqlite") if demo else Path(__file__).with_name('stock.sqlite')
 cfg=Path(__file__).with_name('google-client.txt')
 client=os.getenv('GOOGLE_CLIENT_ID','').strip() or (cfg.read_text(encoding='utf-8-sig').strip() if cfg.exists() else '')
 if not re.fullmatch(r'[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com',client):
@@ -85,7 +86,7 @@ with closing(connect()) as c:
 def health():
     with closing(connect()) as c:
         c.execute('SELECT 1')
-    return {'status':'ok','googleConfigured':bool(client),'postgres':bool(storage.url)}
+    return {'status':'ok','googleConfigured':bool(client),'postgres':bool(storage.url),'temporaryDemo':demo}
 
 @app.get('/benchmark.json')
 def evaluation():
@@ -97,7 +98,12 @@ def reader():
 
 @app.get('/')
 def home():
-    return FileResponse(Path(__file__).with_name('index.html'))
+    page=Path(__file__).with_name('index.html')
+    if demo:
+        from fastapi.responses import HTMLResponse
+        banner='<aside style="background:#fff1cb;color:#493100;text-align:center;padding:12px"><b>Temporary demo</b> · Use sample data and a unique test password. Accounts and sales reset on server restart or redeploy.</aside>'
+        return HTMLResponse(page.read_text(encoding="utf8").replace("</style>", "</style>"+banner,1))
+    return FileResponse(page)
 
 def check(ok,msg='Check your inputs'):
     if not ok: raise HTTPException(400,msg)
