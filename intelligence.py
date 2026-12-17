@@ -163,7 +163,8 @@ def ask(q,u,d):
         for r in rows:
             name=r['name'].lower()
             if re.search(r'(?<!\w)'+re.escape(name)+r'(?!\w)',text):hits.append(r)
-        if hits:return hits
+        if hits:
+            return [r for r in rows if r in hits or any(r['name'].casefold().startswith(x['name'].casefold()+' · ') for x in hits)]
         words=set(re.findall(r'\w+',text))
         return [r for r in rows if r['name'].lower().split()[0] in words]
     if re.search(r'paise|payment|paid|diya|udhaa?r|khata|due|owe|balance|bak[ie]|उधार',text):
@@ -171,10 +172,14 @@ def ask(q,u,d):
         if len(people)>1:return answer('Kaunsa customer?', 'Poora naam likhein.',['Customer'],[[r['name']] for r in people])
         if people:
             person=people[0]
-            entries=list(q("SELECT kind,amount FROM entries WHERE u=? AND person=?",(u,person['id'])))
+            entries=list(q("SELECT kind,amount,ref FROM entries WHERE u=? AND person=?",(u,person['id'])))
             total=sum(r['amount'] for r in entries if r['kind']=='Credit sale')
             paid=-sum(r['amount'] for r in entries if r['kind']=='Received')
-            return answer(person['name']+' · '+rupees(total-paid)+' baaki','Khata · Udhaar '+rupees(total)+' · Received '+rupees(paid))
+            refs={r['ref'] for r in entries if r['kind']=='Credit sale'}
+            advance=sum(json.loads(r['detail'])['paid'] for r in q("SELECT ref,detail FROM journal WHERE u=? AND kind='sale'",(u,)) if r['ref'] in refs)
+            total+=advance
+            paid+=advance
+            return answer(person['name']+' · '+rupees(total-paid)+' baaki','Khata · Billed '+rupees(total)+' · Received '+rupees(paid))
         if re.search(r'\bse\b|owe|ka udhaar',text):return answer('Customer nahi mila','Khata mein saved naam check karein.')
     if re.search(r'stock|bacha|remaining|inventory|स्टॉक',text) and not re.search(r'restock|low stock',text):
         matches=named(list(q('SELECT * FROM items WHERE u=?',(u,))))
@@ -203,7 +208,9 @@ def ask(q,u,d):
         import time
         end=date.today()
         start=end-timedelta(days=days-1)
-        if re.search(r'last month|pichle mahine|pichhle mahine',text):
+        if re.search('compare|comparison|badhi|growth|tulna',text) and re.search('month|mahine',text):
+            start=end.replace(day=1)
+        elif re.search(r'last month|pichle mahine|pichhle mahine',text):
             end=end.replace(day=1)-timedelta(days=1)
             start=end.replace(day=1)
         elif re.search(r'yesterday|\bkal\b|कल',text):start=end=end-timedelta(days=1)
@@ -216,10 +223,13 @@ def ask(q,u,d):
             return answer('Product profit' if rows else 'No cost snapshots for these bills',src+' · Bills with saved costs only',['Product','Gross profit'],[[k,rupees(v)] for k,v in rows])
         if re.search('compare|comparison|badhi|badha hai|growth|tulna',text) and intent=='sales':
             earlier=start-timedelta(days=(end-start).days+1)
-            if start.day==1 and end.month!=date.today().month:earlier=(start-timedelta(days=1)).replace(day=1)
-            previous=q('SELECT coalesce(sum(total),0) FROM sales WHERE u=? AND stamp>=? AND stamp<?',(u,stamp(earlier),stamp(start))).fetchone()[0]
+            prev_end=start
+            if start.day==1 and re.search('month|mahine',text):
+                earlier=(start-timedelta(days=1)).replace(day=1)
+                prev_end=min(start,earlier+timedelta(days=end.day))
+            previous=q('SELECT coalesce(sum(total),0) FROM sales WHERE u=? AND stamp>=? AND stamp<?',(u,stamp(earlier),stamp(prev_end))).fetchone()[0]
             total=sum(b['total'] for b in bills)
-            return answer('Sales '+rupees(total)+' · change '+rupees(total-previous),src+' · Compared with '+str(earlier)+' to '+str(start-timedelta(days=1))+' · '+rupees(previous))
+            return answer('Sales '+rupees(total)+' · change '+rupees(total-previous),src+' · Compared with '+str(earlier)+' to '+str(prev_end-timedelta(days=1))+' · '+rupees(previous))
         if advice:
             margin_rows=[]
             for r in q('SELECT * FROM items WHERE u=?',(u,)):

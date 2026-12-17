@@ -479,7 +479,7 @@ function amountField(id,label,value='0'){
  return '<label>'+label+'<input type=number min=0 step=.01 required id='+id+' value="'+value+'"></label>'
 }
 function paymentBox(){
- return '<div class=grid><label>Payment mode<select id=tender><option>Cash</option><option>UPI</option><option>Card</option></select></label>'+amountField('cut','Discount ₹')+amountField('taxRate','GST % added after discount')+'<div id=partBox hidden>'+amountField('advance','Received now ₹')+'</div></div><small>Use 0 for tax-inclusive prices. This is a sales receipt.</small>'
+ return '<div class=grid><label>Payment mode<select id=tender><option value=Cash>Cash</option><option value=UPI>UPI</option><option value=Card>Card</option></select></label>'+amountField('cut','Discount ₹')+amountField('taxRate','GST % added after discount')+'<div id=partBox hidden>'+amountField('advance','Received now ₹')+'</div></div><small>Use 0 for tax-inclusive prices. This is a sales receipt.</small>'
 }
 function totals(){
  let gross=Object.entries(cart).reduce((t,[id,n])=>t+n*item(id).price,0),discount=rs(cut.value),gst=rs(taxRate.value)
@@ -604,7 +604,7 @@ function tools11(page){
  let lang=document.createElement('button');lang.textContent=hi?'English':'हिन्दी';lang.onclick=()=>{localStorage.shopHindi=hi?'no':'yes';show(page)}
  let nav=root.querySelector('nav')
  nav.querySelectorAll('button').forEach(b=>{if(hi)b.textContent=words[b.textContent]||b.textContent;else if(b.textContent==='Evaluation')b.textContent='Advanced'})
- nav.append(lang)
+ nav.append(lang);if(page==='Billing')lang.onclick=()=>{if(!Object.keys(cart).length||confirm('Switch language and reset payment fields?')){localStorage.shopHindi=hi?'no':'yes';show(page)}}
  if(page==='Reports'||page==='Overview')reportUI(page==='Overview')
  if(page==='Overview'){
  let now=Date.now(),compare=[1,7,30].map(n=>{
@@ -636,8 +636,11 @@ function tools11(page){
  safeForm.onsubmit=async e=>{e.preventDefault();try{let r=await fileAPI('recovery',{password:e.target.elements[0].value});e.target.reset();safeCode.textContent=r.code}catch(x){warn(x.message)}}
  }
  if(hi){
- let tr={'Add product':'सामान जोड़ें','Record sale':'बिल दर्ज करें','Add to bill':'बिल में जोड़ें','New sale':'नया बिल','Shop overview':'दुकान का सारांश','Sales today':'आज की बिक्री','Gross profit today':'आज का सकल लाभ','Low stock':'कम स्टॉक','Save purchase':'खरीद दर्ज करें','Record payment':'भुगतान दर्ज करें','Ask Copilot':'सवाल पूछें','Print receipt':'रसीद प्रिंट करें','Purchase planner':'खरीद योजना','Business summary':'कारोबार का सारांश','Expenses':'खर्च','Outstanding customer credit':'कुल बकाया','Paid in full':'पूरा भुगतान','Stock health':'स्टॉक की स्थिति',...words}
- view.querySelectorAll('h1,h2,small,button,option,th').forEach(el=>{if(!el.children.length&&Object.hasOwn(tr,el.textContent))el.textContent=tr[el.textContent]})
+ let tr={'Unit cost ₹':'खरीद मूल्य ₹','Selling price ₹':'बिक्री मूल्य ₹','Product name':'सामान का नाम','Opening units':'शुरुआती मात्रा','Alert at units':'कम स्टॉक की सीमा','Expiry (optional)':'समाप्ति तिथि (वैकल्पिक)','All stock':'सारा स्टॉक','Barcode (optional)':'बारकोड (वैकल्पिक)','▥ Scan barcode':'बारकोड स्कैन करें','Read photo':'फोटो चुनें','Barcode':'बारकोड','Units':'मात्रा','Cost':'लागत','Price':'दाम','Action':'कार्रवाई','Product':'सामान','Choose a product':'सामान चुनें','Payment':'भुगतान','Payment mode':'भुगतान का तरीका','Cash':'नकद','Card':'कार्ड','Received now ₹':'अभी मिले ₹','Discount ₹':'छूट ₹','GST % added after discount':'छूट के बाद जीएसटी %','Remove':'हटाएँ','Subtotal':'उप-कुल','Item':'सामान','Total':'कुल','Add supplier':'सप्लायर जोड़ें','Supplier purchases':'सप्लायर से खरीद','Select supplier':'सप्लायर चुनें','Name':'नाम','Phone (optional)':'फ़ोन (वैकल्पिक)','Receive stock':'स्टॉक दर्ज करें','Units received':'कितना मिला','Purchase cost per unit ₹':'एक की लागत ₹','Invoice number':'बिल नंबर','Paid now ₹ (blank = fully paid)':'अभी दिए ₹ (खाली मतलब पूरा भुगतान)','Accounts':'खाते','History':'लेन-देन','Date':'तारीख','Due':'बाकी','Amount':'राशि','Account':'खाता','Select customer':'ग्राहक चुनें','Add customer':'ग्राहक जोड़ें','Customer statement':'ग्राहक का हिसाब','Collect payment':'भुगतान लें','Payment received ₹':'मिले रुपये ₹','Digital Khata':'डिजिटल खाता','Total purchases recorded':'कुल खरीद','Import & export':'फ़ाइलें','Purchase planner':'खरीद योजना','Weather & holidays':'मौसम और छुट्टियाँ','Get forecast':'मौसम देखें','Available budget ₹':'बजट ₹','Calculate purchase list':'खरीद सूची बनाएँ','Plan the next 7 days':'अगले 7 दिन की योजना','Cover shortages':'कमी पूरी करें','Question':'सवाल','Sales comparison':'बिक्री की तुलना','Trading activity':'बिक्री और मुनाफ़ा','Stock to review':'स्टॉक जाँचें','Gross profit':'सकल मुनाफ़ा','Sales':'बिक्री','From':'शुरू','To':'अंत','Billed':'कुल बिल','Manage inventory →':'स्टॉक देखें →','Stock at cost':'स्टॉक की लागत','+ New sale':'+ नया बिल','Add product':'सामान जोड़ें','Record sale':'बिल दर्ज करें','Add to bill':'बिल में जोड़ें','New sale':'नया बिल','Shop overview':'दुकान का सारांश','Sales today':'आज की बिक्री','Gross profit today':'आज का सकल लाभ','Low stock':'कम स्टॉक','Save purchase':'खरीद दर्ज करें','Record payment':'भुगतान दर्ज करें','Ask Copilot':'सवाल पूछें','Print receipt':'रसीद प्रिंट करें','Purchase planner':'खरीद योजना','Business summary':'कारोबार का सारांश','Expenses':'खर्च','Outstanding customer credit':'कुल बकाया','Paid in full':'पूरा भुगतान','Stock health':'स्टॉक की स्थिति',...words}
+ const translate=()=>view.querySelectorAll('h1,h2,h3,small,button,option,th,label').forEach(el=>{for(let n of el.childNodes)if(n.nodeType===3&&Object.hasOwn(tr,n.data.trim()))n.data=tr[n.data.trim()]})
+ translate()
+ let observer=new MutationObserver(translate);observer.observe(view,{subtree:true,childList:true})
+ if(by('lookup'))lookup.placeholder='नाम या बारकोड'
  }
 }
 
