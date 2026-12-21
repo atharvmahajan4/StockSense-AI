@@ -28,7 +28,25 @@ input[type=file]{max-width:100%}nav{flex-wrap:wrap}@media print{select,input[typ
 @media(min-width:1051px){main:has(nav){display:grid;grid-template-columns:172px minmax(0,1fr);gap:0 26px;max-width:1320px;width:93%}nav{position:sticky;top:16px;display:flex;flex-direction:column;align-items:stretch;align-self:start;padding:10px;gap:4px}nav button{text-align:left;padding:11px 14px}nav button.active{box-shadow:0 3px 8px #0c8f6530}.trail{grid-column:1/-1}#view{min-width:0}#view>h1{margin-top:1px}.grid article{padding:20px}.grid article b{font-size:22px}}
 @media(max-width:650px){#view{min-width:0}#user{width:100%;display:flex;justify-content:space-between;align-items:center}nav{gap:3px}#view section{border-radius:13px}.auth{padding:23px}nav button{padding:11px 1px}.filters button{font-size:12px}#cityForm input{width:100%}}
 #weekBars{display:flex;align-items:flex-end;height:160px;gap:1%;margin-bottom:12px}#weekBars button{flex:1;padding:0;border:0;border-radius:5px 5px 0 0}#weekBars button:hover{opacity:.65}#skuChoice{width:100%}#view{min-width:0}@media print{main:has(nav){display:block!important}nav,.trail,header,button:not(#weekBars button){display:none!important}#view:has(.paper)>:not(.paper){display:none!important}*{print-color-adjust:exact}td{white-space:normal}section{box-shadow:none}}
-dialog{color:inherit;background:inherit;border:1px solid #759b98;border-radius:16px;padding:22px;max-width:min(420px,94vw)}dialog::backdrop{background:#04232999}meter{display:block;width:95%}button{min-height:38px}section{overflow:auto}#view section+section{margin-top:18px}button:focus-visible{outline:3px solid #d78b2e}#safeCode{overflow-wrap:anywhere} @media(max-width:650px){nav{display:flex!important;overflow:auto;flex-wrap:nowrap!important;max-width:100%}nav button{flex:none;width:auto}input,select{font-size:16px}td,th{padding:9px}#view{width:100%}}@media print{form,dialog{display:none!important}}body[aria-busy=true]{cursor:progress}body[aria-busy=true] button.primary{opacity:.6}</style>
+dialog{color:inherit;background:inherit;border:1px solid #759b98;border-radius:16px;padding:22px;max-width:min(420px,94vw)}dialog::backdrop{background:#04232999}meter{display:block;width:95%}button{min-height:38px}section{overflow:auto}#view section+section{margin-top:18px}button:focus-visible{outline:3px solid #d78b2e}#safeCode{overflow-wrap:anywhere} @media(max-width:650px){nav{display:flex!important;overflow:auto;flex-wrap:nowrap!important;max-width:100%}nav button{flex:none;width:auto}input,select{font-size:16px}td,th{padding:9px}#view{width:100%}}@media print{form,dialog{display:none!important}}body[aria-busy=true]{cursor:progress}body[aria-busy=true] button.primary{opacity:.6}.graphGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px;margin:20px 0}
+.graphCard{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:18px;min-width:0;break-inside:avoid;color:var(--ink);font-variant-numeric:tabular-nums}
+.graphCard h3{font-size:18px;margin:0}.graphCard p{color:var(--muted);font-size:13px;margin:4px 0 16px;overflow-wrap:anywhere}
+.barLine{margin:14px 0 0}.barLine>div:first-child,.pair,.keyList>div{display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:14px}
+.barLine span,.keyList span{overflow-wrap:anywhere}.barLine strong,.keyList strong{white-space:nowrap}
+.graphCard .rail{height:10px;border-radius:5px;overflow:hidden;background:var(--bg);margin-top:5px}
+.graphCard i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px;vertical-align:middle}
+.graphCard .rail i{margin:0;display:block;height:100%;border-radius:0}
+.graphCard .segments{height:18px;display:flex;margin:18px 0 10px}
+.graphCard .stockKey{margin:0;border:0;padding:0;background:none}
+.stockKey summary{cursor:pointer;padding:6px 0;font-size:14px}.stockKey strong{float:right}
+.paymentSplit{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:24px}
+.wheel,.wheel>div{display:grid;place-items:center;border-radius:50%;align-content:center}
+.wheel{width:124px;height:124px;margin:auto}.wheel>div{width:88px;height:88px;background:var(--surface)}.wheel strong{font-size:21px}
+.keyList{flex:1 0 155px}.keyList>div{padding:6px 0;justify-content:flex-start}.keyList i{flex:none;margin:0}.keyList strong{margin-left:auto}
+.pair .rail{flex:1;margin:0}.pair strong{width:70px;text-align:right}.graphLegend{font-size:14px}.graphLegend i+i{margin-left:15px}
+.graphCard .pair{margin:5px 0}.graphCard .pair+.pair{margin-top:0}
+@media print{.graphGrid{grid-template-columns:1fr 1fr}.graphCard{padding:12px}.graphCard,.wheel>div{background:white;color:black}}
+</style>
 <header><strong><i>▰</i> StockSense <i>AI</i></strong><button id=toggle onclick="theme(document.documentElement.dataset.mode==='dark'?'light':'dark')"></button><div id=user></div></header><main id=root></main><div role=alert id=err></div>
 <dialog id=scanner oncancel="stopScan()"><div class=row><h2>Centre the barcode</h2><button onclick="stopScan()">Close</button></div><video muted playsinline id=camera></video></dialog><script src="/reader.js"></script><script>
 let S={},cart={},ref=crypto.randomUUID(),timer
@@ -266,7 +284,7 @@ function planner(){
  e.preventDefault()
  let budget=Math.round(budgetForm.budget.value*100)
  try{let a=await fileAPI('plan',{budget,mode:budgetForm.mode.value,change:+budgetForm.change.value})
- planOutput.innerHTML='<div class=row><b>Spend '+money(budget-a.left)+'</b><b>Left '+money(a.left)+'</b></div><p>'+(budgetForm.mode.value==='margin'?'Integer optimisation assumes all purchased units sell at listed prices.':'Prioritises relative shortages, then cheaper units.')+' Uses recorded average costs. Review supplier prices before ordering.</p>'+table('Item|Reason|7-day sales|Adjusted|Shortage|Buy units|Cost',a.rows.map(r=>[esc(r.name),r.method==='Alert level only'?(r.need?'Below minimum':'Above or at minimum · awaiting sales history'):r.method,r.forecast??'—',r.scenario??'—',r.need,r.buy,money(r.cost*r.buy)])) +auditRows(a.rows)+'<button onclick="print()">Print / PDF</button>'
+ planOutput.innerHTML='<div class=row><b>Spend '+money(budget-a.left)+'</b><b>Left '+money(a.left)+'</b></div><p>'+(budgetForm.mode.value==='margin'?'Integer optimisation assumes all purchased units sell at listed prices.':'Prioritises relative shortages, then cheaper units.')+' Uses recorded average costs. Review supplier prices before ordering.</p>'+demandGraph(a.rows,true)+table('Item|Reason|7-day sales|Adjusted|Shortage|Buy units|Cost',a.rows.map(r=>[esc(r.name),r.method==='Alert level only'?(r.need?'Below minimum':'Above or at minimum · awaiting sales history'):r.method,r.forecast??'—',r.scenario??'—',r.need,r.buy,money(r.cost*r.buy)])) +auditRows(a.rows)+'<button onclick="print()">Print / PDF</button>'
  }catch(e){warn(e.message)}
  }
 }
@@ -373,13 +391,13 @@ theme(localStorage.getItem('stock-theme')||'light')
 function chart(){
  let n=+period.value,k=metric.value,days=[]
  for(let i=n-1;i>=0;i--){
-  let d=new Date();d.setDate(d.getDate()-i)
-  let a=S.sales.filter(s=>s.total&&new Date(s.stamp*1000).toDateString()===d.toDateString())
-  days.push({date:d.toLocaleDateString('en-IN',{day:'numeric',month:'short'}),v:a.reduce((t,r)=>t+r[k],0),count:a.length})
+  let d=new Date(Date.now()-i*86400000)
+  let a=S.sales.filter(s=>s.total&&iso(s.stamp*1000)===iso(d.getTime()))
+  days.push({date:d.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short'}),v:a.reduce((t,r)=>t+r[k],0),count:a.length})
  }
  let m=Math.max(1,...days.map(d=>Math.abs(d.v)))
  chartTotal.textContent=money(days.reduce((t,d)=>t+d.v,0))
- plot.innerHTML=days.map((d,i)=>'<button aria-label="'+d.date+' '+money(d.v)+'" onfocus="hoverDay('+i+')" onmouseenter="hoverDay('+i+')"><span style="height:'+Math.max(2,Math.abs(d.v)/m*128)+'px;background:'+(d.v<0?'#df7656':d.v?'#11aa84':'#a6bdb9')+'"></span></button>').join('')
+ plot.innerHTML=days.map((d,i)=>'<button aria-label="'+d.date+' '+money(d.v)+'" onclick="hoverDay('+i+')" onfocus="hoverDay('+i+')" onmouseenter="hoverDay('+i+')"><span style="height:'+Math.max(2,Math.abs(d.v)/m*128)+'px;background:'+(d.v<0?'#df7656':d.v?'#11aa84':'#a6bdb9')+'"></span></button>').join('')
  window.hoverDay=i=>{let d=days[i];detail.textContent=d.date+'  ·  '+money(d.v)+'  ·  '+d.count+' receipts'}
  hoverDay(n-1)
  ends.innerHTML='<small>'+days[0].date+'</small><small>Today</small>'
@@ -552,6 +570,61 @@ function accountsUI(buy){
 function supplierPay(person){
  let paid=rs(prompt('Amount paid ₹'));if(paid>0)api('supplierPay',{person,paid,ref:uid()},'Purchases')
 }
+const langChart=(en,hi)=>localStorage.shopHindi==='yes'?hi:en
+const palette=['#0ca78a','#5579df','#9e6ad4','#81949d','#e59b2b']
+function graphCard(title,note,body){
+ return '<div class="graphCard"><h3>'+esc(title)+'</h3><p>'+esc(note)+'</p>'+body+'</div>'
+}
+function ranked(rows,format,shade='#0ca78a'){
+ let max=rows.reduce((m,r)=>Math.max(m,Math.abs(r[1])),1)
+ return rows.map(([label,n,color])=>'<div class="barLine"><div><span>'+esc(label)+'</span><strong>'+esc(format(n))+'</strong></div><div class="rail" aria-hidden="true"><i style="width:'+Math.abs(n)*100/max+'%;background:'+(n<0?'#e46851':color||shade)+'"></i></div></div>').join('')
+}
+function checkoutRing(sums){
+ const t=langChart,labels=['Cash','UPI','Card','Unspecified','Udhaar'],hindi=['नकद','UPI','कार्ड','तरीका दर्ज नहीं','उधार']
+ let total=Object.values(sums).reduce((a,b)=>a+b,0),segments=[],legend=[],start=0
+ if(!total)return '<p>'+t('No bills in this period.','इस अवधि में कोई बिल नहीं है।')+'</p>'
+ labels.forEach((key,i)=>{
+ let n=sums[key];if(!n)return
+ let part=n*100/total
+ segments.push(palette[i]+' '+start+'% '+(start+part)+'%');start+=part
+ legend.push('<div><i style="background:'+palette[i]+'"></i><span>'+t(key,hindi[i])+'</span><strong>'+money(n)+'</strong></div>')
+ })
+ return '<div class="paymentSplit"><div class="wheel" style="background:conic-gradient('+segments.join(',')+')"><div><strong>'+Math.round((total-sums.Udhaar)*100/total)+'%</strong><small>'+t('paid','भुगतान')+'</small></div></div><div class="keyList">'+legend.join('')+'</div></div>'
+}
+function businessCharts(sales,sums,profit,out,products,home){
+ const t=langChart,counts=new Map()
+ for(let s of sales)for(let [name,n] of JSON.parse(s.lines))counts.set(name,(counts.get(name)||0)+n)
+ const best=[...counts].sort((x,y)=>y[1]-x[1]).slice(0,5)
+ let html=graphCard(t('Top sellers','सबसे ज़्यादा बिके'),t('Top 5 by units sold','बिक्री की मात्रा के हिसाब से पहले 5 सामान'),best.length?ranked(best,n=>n+t(' units',' यूनिट')):t('No sales recorded.','कोई बिक्री दर्ज नहीं है।'))
+ html+=graphCard(t('How customers paid','भुगतान का तरीका'),t('At checkout, before later Khata payments','बिल के समय का भुगतान, बाद की वसूली अलग है'),checkoutRing(sums))
+ html+=graphCard(t('Profit after expenses','खर्च के बाद मुनाफ़ा'),t('Only recorded expenses are included.','सिर्फ दर्ज किए गए खर्च शामिल हैं।'),ranked([[t('Gross profit','सकल मुनाफ़ा'),profit,'#5579df'],[t('Expenses','खर्च'),out,'#e59b2b'],[profit-out<0?t('Net loss','शुद्ध घाटा'):t('Net profit','शुद्ध मुनाफ़ा'),profit-out]],money))
+ const groups=[[],[],[],[]],colors=['#0ca78a','#e59b2b','#81949d','#e46851'],names=[t('Above minimum','पर्याप्त'),t('Low','कम'),t('Sold out','खत्म'),t('Expired','एक्सपायर')]
+ for(let p of S.items)groups[!p.qty?2:expired(p)?3:p.qty<=p.minimum?1:0].push(p.name)
+ let stock='<div class="rail segments" aria-hidden="true">'+groups.map((g,i)=>'<i style="width:'+100*g.length/Math.max(S.items.length,1)+'%;background:'+colors[i]+'"></i>').join('')+'</div>'
+ stock+=groups.map((g,i)=>'<details class="stockKey"><summary><i style="background:'+colors[i]+'"></i>'+names[i]+' <strong>'+g.length+'</strong></summary><p>'+esc(g.join(', ')||'—')+'</p></details>').join('')
+ html+=graphCard(t('Stock today','आज का स्टॉक'),t('Tap a group to see products. Batches count separately.','सामान देखने के लिए दबाएँ। हर बैच अलग गिना है।'),stock)
+ if(!home&&products.size){
+ let sorted=[...products].sort((x,y)=>y[1]-x[1])
+ html+=graphCard(t('Profit by product','सामान से मुनाफ़ा'),t('Top 5 with saved costs','दर्ज लागत वाले पहले 5 सामान'),ranked(sorted.filter(r=>r[1]>0).slice(0,5),money,'#5579df')||'—')
+ if(sorted.some(r=>r[1]<0))html+=graphCard(t('Products sold at a loss','घाटे में बिके सामान'),t('Largest losses first','सबसे ज़्यादा घाटा पहले'),ranked(sorted.reverse().filter(r=>r[1]<0).slice(0,5),money))
+ }
+ return '<div class="graphGrid">'+html+'</div>'
+}
+function demandGraph(rows,manual=false){
+ const t=langChart,stock=new Map(S.items.map(p=>[p.name.toLowerCase(),p]))
+ let pairs=[]
+ for(let r of rows){
+ let p=stock.get(r.name.toLowerCase()),d=manual?r.scenario:r.forecast
+ if(!p||d==null)continue
+ pairs.push([r.name,d,expired(p)?0:p.qty])
+ }
+ if(!pairs.length)return ''
+ pairs.sort((a,b)=>(b[1]-b[2])-(a[1]-a[2]))
+ let top=pairs.slice(0,6),scale=Math.max(1,...top.flatMap(r=>r.slice(1)))
+ const bar=(n,color)=>'<div class="pair"><div class="rail"><i style="background:'+color+';width:'+100*n/scale+'%"></i></div><strong>'+n+'</strong></div>'
+ return graphCard(t('Next 7 days vs stock','अगले 7 दिन और स्टॉक'),t('Up to 6 matched items, largest gaps first. Expired units excluded.','सबसे बड़ी कमी पहले। अधिकतम 6 सामान, एक्सपायर स्टॉक अलग है।'),'<div class="graphLegend"><i style="background:#5579df"></i>'+t(manual?'Adjusted demand':'Estimated sales','अनुमानित बिक्री')+' <i style="background:#0ca78a"></i>'+t('Available units','उपलब्ध मात्रा')+'</div>'+top.map(([name,d,n])=>'<div class="barLine"><div><span>'+esc(name)+'</span><strong>'+(d>n?t('Short by ','कमी ')+(d-n):t('Enough','पर्याप्त'))+'</strong></div>'+bar(d,'#5579df')+bar(n,'#0ca78a')+'</div>').join(''))
+}
+
 function reportUI(home){
  const section=document.createElement('section')
  view.querySelector('section').after(section)
@@ -574,7 +647,7 @@ function reportUI(home){
  expenses.forEach(e=>out+=e.data.amount)
  let bad=S.items.filter(p=>expired(p)&&p.qty),low=S.items.filter(p=>!expired(p)&&p.qty<=p.minimum)
  let cards=[['Billed',sales.reduce((t,s)=>t+s.total,0)],['GST',tax],['Gross profit',profit],['Expenses',out],['Net after recorded expenses',profit-out]]
- figures.innerHTML='<div class=grid>'+cards.map(([k,n])=>'<article><small>'+k+'</small><b>'+money(n)+'</b></article>').join('')+'</div><h3>At checkout · excludes later collections</h3>'+table('Mode|Amount',Object.entries(sums).map(([k,n])=>[k,money(n)]))+'<p>Later Khata collections in period · '+money(-S.entries.filter(e=>e.kind==='Received'&&within(e)).reduce((t,e)=>t+e.amount,0))+'</p><h3>Stock today</h3><p>'+bad.length+' expired · cost at risk '+money(bad.reduce((t,p)=>t+p.cost*p.qty,0))+' · '+esc(bad.map(p=>p.name).join(', '))+'</p><p>'+esc(low.length?'Review for reorder · '+low.map(p=>p.name).join(', '):'No other items at or below minimum.')+'</p>'
+ figures.innerHTML='<div class=grid>'+cards.map(([k,n])=>'<article><small>'+k+'</small><b>'+money(n)+'</b></article>').join('')+'</div>'+businessCharts(sales,sums,profit,out,products,home)+'<p>Later Khata collections in period · '+money(-S.entries.filter(e=>e.kind==='Received'&&within(e)).reduce((t,e)=>t+e.amount,0))+'</p><h3>Stock today</h3><p>'+bad.length+' expired · cost at risk '+money(bad.reduce((t,p)=>t+p.cost*p.qty,0))+' · '+esc(bad.map(p=>p.name).join(', '))+'</p><p>'+esc(low.length?'Review for reorder · '+low.map(p=>p.name).join(', '):'No other items at or below minimum.')+'</p>'
  if(!home)figures.innerHTML+='<h3>Gross profit by product</h3><small>Only sales with saved cost snapshots. Returns adjust the original sale date.</small>'+table('Product|Profit',[...products].sort((x,y)=>y[1]-x[1]).map(([k,n])=>[esc(k),money(n)]))+'<h3>Expenses</h3>'+table('Date|Expense|Amount',expenses.map(e=>[iso(e.stamp*1000),esc(e.data.label),money(e.data.amount)]))
  }
  since.onchange=until.onchange=calculate;calculate()
@@ -585,7 +658,7 @@ function reportUI(home){
 }
 function forecastView(rows){
  const max=Math.max(1,...rows.map(r=>r.forecast||0))
- return '<p>7-day estimates from the file compared with shop stock today. No order placed.</p>'+table('Product|Expected sales|Stock|Review',rows.map(r=>{
+ return demandGraph(rows)+'<p>7-day estimates from the file compared with shop stock today. No order placed.</p>'+table('Product|Expected sales|Stock|Review',rows.map(r=>{
  let p=S.items.find(x=>x.name.toLowerCase()===r.name.toLowerCase()),n=r.forecast
  return [esc(r.name),n==null?'Need more data':n+' units <meter min=0 max='+max+' value='+n+'></meter>',p?p.qty:'—',!p?'No match':expired(p)?'Expired · check fresh stock':n==null?'—':n>p.qty?'Short by '+(n-p.qty):'Enough for estimate']
  }))
