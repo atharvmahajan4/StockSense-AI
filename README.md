@@ -1,5 +1,9 @@
 # StockSense AI • 0.9 • Retail workspace
 
+**[Open StockSense AI ↗](https://stocksense-retail.onrender.com/)**
+
+Sign in or create a shop to manage inventory, record sales and explore demand forecasts. The first visit after a period of inactivity may take about a minute.
+
 See [Indian kirana evaluation](INDIA.md) for reproducible historical results.
 
 Windows par Python 3.11 or 3.12 install karo. ZIP extract karke StartWindows.bat double-click karo. First run needs internet for Python packages. Keep terminal open. Visit http://localhost:8000 if the tab does not open. Ctrl+C stops the server.
