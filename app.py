@@ -115,6 +115,10 @@ def health():
 def evaluation():
     return FileResponse(Path(__file__).with_name('benchmark.json'),media_type='application/json')
 
+@app.get('/recovery.js')
+def recovery_script():
+    return FileResponse(Path(__file__).with_name('recovery.js'),media_type='text/javascript',headers={'Cache-Control':'no-cache'})
+
 @app.get('/reader.js')
 def reader():
     return FileResponse(Path(__file__).with_name('reader.js'),media_type='text/javascript')

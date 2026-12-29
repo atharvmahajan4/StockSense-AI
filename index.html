@@ -717,5 +717,7 @@ function tools11(page){
  }
 }
 
+if(location.hostname==='stocksense-retail.onrender.com' && 'serviceWorker' in navigator)
+ navigator.serviceWorker.register('/recovery.js').catch(()=>{})
 api()
 </script></html>
