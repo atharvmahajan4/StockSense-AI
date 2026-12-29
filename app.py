@@ -87,8 +87,23 @@ def initialize(c):
 
     return scope
 
-with closing(connect()) as c:
-    scope=initialize(c)
+def startup():
+    for delay in (1,2,4,8,None):
+        try:
+            with closing(connect()) as c:
+                return initialize(c)
+        except Exception as exc:
+            if not storage.url or delay is None or not isinstance(exc,storage.psycopg.OperationalError):
+                raise
+            print(f"Database not ready, retrying startup in {delay}s",flush=True)
+            time.sleep(delay)
+
+scope=startup()
+
+@app.get('/ready')
+def ready():
+    health()
+    return JSONResponse({'ready': True},headers={'Access-Control-Allow-Origin':'*','Cache-Control':'no-store'})
 
 @app.get('/health')
 def health():

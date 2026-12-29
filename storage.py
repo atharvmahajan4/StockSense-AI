@@ -11,7 +11,7 @@ if url:
         names=[c.name for c in cur.description or []]
         return lambda values:Row(zip(names,values))
     class PG:
-        def __init__(self): self.c=psycopg.connect(url,row_factory=factory)
+        def __init__(self): self.c=psycopg.connect(url,row_factory=factory,connect_timeout=8)
         def close(self): self.c.close()
         def commit(self): self.c.commit()
         def __enter__(self): return self
