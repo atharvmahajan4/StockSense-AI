@@ -1,6 +1,6 @@
 # StockSense AI • 0.9 • Retail workspace
 
-**[Open StockSense AI ↗](https://stocksense-retail.onrender.com/)**
+**[Open StockSense AI ↗](https://stocksense-launch.onrender.com/)**
 
 Sign in or create a shop to manage inventory, record sales and explore demand forecasts. The first visit after a period of inactivity may take about a minute.
 
