@@ -1,9 +1,9 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StockSense AI · Open shop</title>
 <style>body{margin:0;background:#f6f2e7;color:#18392e;font:17px/1.55 system-ui;display:grid;place-items:center;min-height:100svh}main{width:min(85vw,470px)}svg{vertical-align:middle;margin-right:10px}h1{font-size:clamp(36px,6vw,56px);letter-spacing:-.055em;line-height:1.08}p{min-height:60px}progress{width:100%;accent-color:#126950}a{color:#126950}button{background:#18392e;color:white;border:0;border-radius:12px;padding:12px 20px;margin-right:20px;font:inherit}</style>
 <main><b><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#18392e"/><path d="M10 17V30H30V17M8 17L12 10H28L32 17Z M17 30V22H23V30" fill="none" stroke="#fbd182" stroke-width="2"/></svg>StockSense AI</b>
-<h1>Opening your shop</h1><progress aria-label="Connecting"></progress><p role="status">Checking the shop server…</p><button hidden>Try again</button></main>
+<h1>Opening your shop</h1><progress aria-label="Connecting"></progress><p role="status">Checking the shop server…</p><button hidden>Try again</button><a href="https://stocksense-retail.onrender.com/">Open directly ↗</a></main>
 <script>
-const site='https://stocksense-retail.onrender.com/',msg=document.querySelector('p'),retry=document.querySelector('button'),bar=document.querySelector('progress')
+const site=document.querySelector('a').href,msg=document.querySelector('p'),retry=document.querySelector('button'),bar=document.querySelector('progress')
 async function start(){
 retry.hidden=true;bar.hidden=false
 const begin=Date.now()
@@ -14,8 +14,15 @@ while(Date.now()-begin<120000){
  try{
  const r=await fetch(site+'ready',{cache:'no-store',credentials:'omit',signal:c.signal})
  if(r.ok&&(await r.json()).ready===true){let last=0;try{last=Number(sessionStorage.getItem('lastOpen')||0)}catch{}
- if(last>begin-15000 && begin-last<15000 && Date.now()-begin>10000){break}
- if(Date.now()-last>10000){try{sessionStorage.setItem('lastOpen',String(Date.now()))}catch{}location.replace(site);return}}
+ if(last>0 && Date.now()-last>=0 && Date.now()-last<10000 && document.referrer.startsWith(site)){
+   bar.hidden=true
+   msg.textContent='Your shop is ready. Select Open directly to continue.'
+   return
+ }
+ try{sessionStorage.setItem('lastOpen',String(Date.now()))}catch{}
+ location.replace(site)
+ return
+ }
  }catch{}finally{clearTimeout(timer)}
  await new Promise(resolve=>setTimeout(resolve,5000))
 }
