@@ -1,4 +1,24 @@
-# StockSense AI • 0.9 • Retail workspace
+# StockSense AI
+
+**Retail operations and demand intelligence | FastAPI · Inventory · Machine learning**
+
+StockSense combines shop management with data-driven replenishment: record purchases and sales, monitor stock and expiry dates, manage customer credit, and use historical sales to estimate demand.
+
+[Hosted application](https://stocksense-launch.onrender.com/) · [Demo and interview guide](PROJECT.md) · [Indian retail evaluation](INDIA.md)
+
+## Engineering highlights
+
+- Inventory and billing workflows with barcode scanning, supplier records, customer credit and receipts.
+- Demand forecasting with rolling historical validation and baseline comparison; replenishment recommendations depend on available sales history.
+- Separate historical evaluation data from live shop transactions.
+- Role-based access, local SQLite or optional PostgreSQL, backup and recovery workflows.
+- English/Hindi-oriented retail experience, charts, CSV/Excel data exchange and optional AI-assisted reports.
+
+**Stack:** Python · FastAPI · SQLite/PostgreSQL · scikit-learn · JavaScript · Docker
+
+**Review note:** This is a portfolio project. Historical forecast results do not establish performance in every shop; hosted and physical-device integrations depend on configuration.
+
+## User and setup guide
 
 **[Open StockSense AI ↗](https://stocksense-launch.onrender.com/)**
 
